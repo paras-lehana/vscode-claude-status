@@ -9,6 +9,40 @@ versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.11.0] — Claude Status Plus
+
+### Added
+
+- **Colour-coded meters** — the usage item is now `5h ▰▰▱▱▱ 37% | 7d ▰▰▰▱▱ 50%`, each meter coloured
+  green < 50 %, yellow < 75 %, orange < 90 %, red ≥ 90 % (rendered as separate status bar items, since one
+  item can only have one colour).
+- **Projections** — a superscript `→¹¹⁰﹪` after each meter: where the window ends at reset at the current
+  pace (5h: last 15 min of local spend; 7d: last 6 h), coloured red (will overshoot), orange (≥ 85 %) or green.
+  Also in the tooltip. Pure function in `src/data/projection.ts`.
+- **`lastMinute` item** — cost of the last 60 seconds, e.g. `$0.42/min`.
+
+### Changed
+
+- Today / month items show whole dollars (`Today $61`, `Month $1,364`).
+- The project cost is hidden when it equals today's total.
+- Default items: usage, lastMinute, costToday, costMonth, reset5h, email; default refresh 30 s.
+- Display name **Claude Status Plus**; README rewritten for the fork.
+
+## [0.10.0] — fork paras-lehana/vscode-claude-status
+
+### Added
+
+- **Choose what the status bar shows** — `claudeStatus.statusBar.items` (ordered): usage, signed-in email,
+  account name, organization, plan (seat tier), default model, cost today, cost this month, time to the
+  5h reset, rate-limit data age. Command **Claude Status: Choose Status Bar Items...** (multi-select);
+  `statusBar.separator` sets the text between items.
+- **Signed-in account** — email, name, organization (role), plan and default model in the tooltip;
+  `account.emailDisplay` = full / username / masked for the status bar; **Copy Signed-in Email** command;
+  custom-format placeholders `${email}`, `${name}`, `${org}`, `${plan}`, `${model}`.
+- **Polling interval** — `claudeStatus.refreshIntervalSeconds` (10–3600 s, default 60) replaces the fixed
+  60 s redraw timer and applies without a reload. **Claude Status: Set Polling Interval...** sets it or the
+  rate-limit API TTL (`cache.ttlSeconds`). API calls still follow the existing limits.
+
 ### Changed
 
 - **README (English / 日本語 / 中文) reorganized** — highlights and a quick start up front, a

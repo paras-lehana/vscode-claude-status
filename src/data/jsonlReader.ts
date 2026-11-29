@@ -47,6 +47,10 @@ export interface AggregatedUsage {
   // dated ids of the same model share one row
   costByModel5h: Record<string, number>            // model → cost in the 5h window
   pricingByModel5h: Record<string, PricingSource>  // model → how it was priced
+  // Short rolling windows for the "last minute" figure and the 5h / 7d projections
+  cost1m?: number
+  cost15m?: number
+  cost6h?: number
 }
 
 export function getClaudeProjectsDir(): string {
@@ -140,6 +144,9 @@ export async function readAllUsage(options: CostOptions = DEFAULT_COST_OPTIONS):
     tokensCacheCreate5h: 0,
     costByModel5h: {},
     pricingByModel5h: {},
+    cost1m: 0,
+    cost15m: 0,
+    cost6h: 0,
   };
 
   // Widest window: the last 7 days or the calendar month, whichever starts first.
@@ -161,6 +168,9 @@ export async function readAllUsage(options: CostOptions = DEFAULT_COST_OPTIONS):
     if (ts >= startOfToday.getTime()) {
       result.costDay += cost;
     }
+    if (age <= 6 * 3600 * 1000) { result.cost6h! += cost; }
+    if (age <= 15 * 60 * 1000) { result.cost15m! += cost; }
+    if (age <= 60 * 1000) { result.cost1m! += cost; }
     if (age <= window5h) {
       result.cost5h += cost;
       result.tokensIn5h += usage.input_tokens || 0;

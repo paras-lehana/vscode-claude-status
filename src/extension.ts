@@ -3,9 +3,26 @@ import * as os from 'os';
 import * as path from 'path';
 import { DataManager, ClaudeUsageData, PredictionData } from './data/dataManager';
 import { dailyUsageToCsv, dailyUsageToJson, exportFileName } from './data/exportUsage';
-import { StatusBarManager } from './statusBar';
+import { StatusBarManager, buildItemText } from './statusBar';
 import { ClaudeStatusTreeProvider } from './treeView';
-import { config } from './config';
+import { config, STATUS_BAR_ITEM_IDS, StatusBarItemId } from './config';
+
+function itemTitle(id: StatusBarItemId): string {
+  const t = vscode.l10n.t;
+  switch (id) {
+    case 'usage': return t('Usage: colour-coded 5h | 7d meters with projections');
+    case 'lastMinute': return t('Cost in the last minute');
+    case 'email': return t('Signed-in email');
+    case 'name': return t('Account name');
+    case 'organization': return t('Organization');
+    case 'plan': return t('Plan / seat tier');
+    case 'model': return t('Default model');
+    case 'costToday': return t('Cost today');
+    case 'costMonth': return t('Cost this month');
+    case 'reset5h': return t('Time until 5h reset');
+    case 'lastUpdated': return t('Rate-limit data age');
+  }
+}
 import { setClaudeHome } from './data/claudeHome';
 import { BudgetAlertTracker, budgetThresholdReached } from './data/budget';
 
@@ -184,6 +201,75 @@ export function activate(context: vscode.ExtensionContext) {
     }),
   );
 
+  context.subscriptions.push(
+    vscode.commands.registerCommand('vscode-claude-status.chooseStatusBarItems', async () => {
+      type ItemPick = vscode.QuickPickItem & { id: StatusBarItemId };
+      const current = config.statusBarItems;
+      const data = dataManager.getLastData();
+      const picks: ItemPick[] = STATUS_BAR_ITEM_IDS.map(id => ({
+        id,
+        label: itemTitle(id),
+        description: data ? (buildItemText(id, data, dataManager.getLastProjectCosts()) ?? vscode.l10n.t('(nothing to show yet)')) : undefined,
+        picked: current.includes(id),
+      }));
+      // Keep the chosen items' existing order first, then any newly ticked ones in list order
+      picks.sort((x, y) => {
+        const ix = current.indexOf(x.id), iy = current.indexOf(y.id);
+        return (ix < 0 ? 99 + STATUS_BAR_ITEM_IDS.indexOf(x.id) : ix) - (iy < 0 ? 99 + STATUS_BAR_ITEM_IDS.indexOf(y.id) : iy);
+      });
+      const chosen = await vscode.window.showQuickPick(picks, {
+        canPickMany: true,
+        placeHolder: vscode.l10n.t('Tick what to show in the status bar (order: Settings → claudeStatus.statusBar.items)'),
+      });
+      if (!chosen) { return; }
+      const ordered = picks.filter(p => chosen.includes(p)).map(p => p.id);
+      await config.setStatusBarItems(ordered);
+      updateStatusBar();
+    }),
+    vscode.commands.registerCommand('vscode-claude-status.setRefreshInterval', async () => {
+      type Target = vscode.QuickPickItem & { key: 'refresh' | 'ttl' };
+      const target = await vscode.window.showQuickPick<Target>([
+        {
+          key: 'refresh',
+          label: vscode.l10n.t('Status bar refresh interval'),
+          description: `${config.refreshIntervalSeconds}s`,
+          detail: vscode.l10n.t('How often the status bar re-reads local usage and redraws (10–3600 s). No extra API calls.'),
+        },
+        {
+          key: 'ttl',
+          label: vscode.l10n.t('Rate-limit API polling (cache TTL)'),
+          description: `${config.cacheTtlSeconds}s`,
+          detail: vscode.l10n.t('Minimum age before the 5h / 7d % is fetched again from Anthropic (60–3600 s).'),
+        },
+      ], { placeHolder: vscode.l10n.t('Which polling interval?') });
+      if (!target) { return; }
+      const [min, max, cur] = target.key === 'refresh'
+        ? [10, 3600, config.refreshIntervalSeconds]
+        : [60, 3600, config.cacheTtlSeconds];
+      const input = await vscode.window.showInputBox({
+        prompt: vscode.l10n.t('Seconds ({0}–{1})', min, max),
+        value: String(cur),
+        validateInput: v => {
+          const n = Number(v);
+          return Number.isInteger(n) && n >= min && n <= max ? null : vscode.l10n.t('Enter a whole number from {0} to {1}', min, max);
+        },
+      });
+      if (input === undefined) { return; }
+      const n = Number(input);
+      if (target.key === 'refresh') { await config.setRefreshIntervalSeconds(n); } else { await config.setCacheTtlSeconds(n); }
+      vscode.window.showInformationMessage(vscode.l10n.t('{0} set to {1}s.', target.label, n));
+    }),
+    vscode.commands.registerCommand('vscode-claude-status.copyAccountEmail', async () => {
+      const email = dataManager.getLastData()?.account?.email;
+      if (!email) {
+        vscode.window.showWarningMessage(vscode.l10n.t('No signed-in Claude account found.'));
+        return;
+      }
+      await vscode.env.clipboard.writeText(email);
+      vscode.window.showInformationMessage(vscode.l10n.t('Copied {0}', email));
+    }),
+  );
+
   // React to data updates (usage + project costs are refreshed together)
   context.subscriptions.push(
     dataManager.onDidUpdate(data => {
@@ -237,9 +323,12 @@ export function activate(context: vscode.ExtensionContext) {
     // graceful degradation: status bar stays in "loading..." state
   });
 
-  // Timer: re-render every 60 seconds from cache. This is also when an idle
-  // realtime poll (claudeStatus.realtime.enabled) fetches new rate limits
-  const timer = setInterval(() => {
+  // Timer: re-render every claudeStatus.refreshIntervalSeconds (default 60) from
+  // cache. This is also when an idle realtime poll (claudeStatus.realtime.enabled)
+  // fetches new rate limits — the API itself is still limited by cache.ttlSeconds
+  // and the 5-minute idle floor, so a short interval does not add API calls.
+  let timer: ReturnType<typeof setInterval> | undefined;
+  function tick(): void {
     dataManager.getUsageData()
       .then(data => {
         if (data.dataSource === 'api') {
@@ -250,10 +339,20 @@ export function activate(context: vscode.ExtensionContext) {
         treeProvider.refresh(); // keep "resets in" countdowns current
       })
       .catch(() => {});
-  }, 60_000);
+  }
+  function startTimer(): void {
+    if (timer) { clearInterval(timer); }
+    timer = setInterval(tick, config.refreshIntervalSeconds * 1000);
+  }
+  startTimer();
+  context.subscriptions.push(
+    vscode.workspace.onDidChangeConfiguration(e => {
+      if (e.affectsConfiguration('claudeStatus.refreshIntervalSeconds')) { startTimer(); }
+    }),
+  );
 
   context.subscriptions.push(
-    { dispose: () => clearInterval(timer) },
+    { dispose: () => { if (timer) { clearInterval(timer); } } },
     { dispose: () => statusBar.dispose() },
     { dispose: () => dataManager.dispose() },
   );

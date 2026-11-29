@@ -2,27 +2,59 @@
 
 <img src="https://raw.githubusercontent.com/long-910/vscode-claude-status/main/images/icon.png" width="96" alt="" />
 
-# vscode-claude-status
+# Claude Status Plus
 
-**Claude Code token usage & cost — always visible in your VS Code status bar.**
+**Your Claude Code limits, pace and spend — colour-coded in the VS Code status bar, with a forecast of
+where the 5-hour and weekly windows will land.**
 
-[![VS Marketplace](https://img.shields.io/visual-studio-marketplace/v/long-kudo.vscode-claude-status?style=flat-square&logo=visualstudiocode)](https://marketplace.visualstudio.com/items?itemName=long-kudo.vscode-claude-status)
-[![Open VSX](https://img.shields.io/open-vsx/v/long-kudo/vscode-claude-status?style=flat-square&label=Open%20VSX)](https://open-vsx.org/extension/long-kudo/vscode-claude-status)
-[![Downloads](https://img.shields.io/visual-studio-marketplace/d/long-kudo.vscode-claude-status?style=flat-square&logo=visualstudiocode&logoColor=white)](https://marketplace.visualstudio.com/items?itemName=long-kudo.vscode-claude-status)
-[![Rating](https://img.shields.io/visual-studio-marketplace/r/long-kudo.vscode-claude-status?style=flat-square&logo=visualstudiocode&logoColor=white)](https://marketplace.visualstudio.com/items?itemName=long-kudo.vscode-claude-status)
+[![VS Marketplace](https://img.shields.io/visual-studio-marketplace/v/paras-lehana.vscode-claude-status-plus?style=flat-square&logo=visualstudiocode&label=Marketplace)](https://marketplace.visualstudio.com/items?itemName=paras-lehana.vscode-claude-status-plus)
 [![VS Code](https://img.shields.io/badge/VS%20Code-%5E1.82.0-007ACC?style=flat-square)](https://code.visualstudio.com/)
-<br>
-[![License: MIT](https://img.shields.io/github/license/long-910/vscode-claude-status?style=flat-square)](LICENSE)
-[![CI](https://github.com/long-910/vscode-claude-status/actions/workflows/ci.yml/badge.svg)](https://github.com/long-910/vscode-claude-status/actions/workflows/ci.yml)
-[![Release](https://github.com/long-910/vscode-claude-status/actions/workflows/release.yml/badge.svg)](https://github.com/long-910/vscode-claude-status/actions/workflows/release.yml)
-[![Sponsor](https://img.shields.io/badge/Sponsor-GitHub-pink?logo=github)](https://github.com/sponsors/long-910)
-[![Ko-fi](https://img.shields.io/badge/Ko--fi-Support-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/long910)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green?style=flat-square)](LICENSE)
 
 🌐 **English** · [日本語](README.ja.md) · [中文](README.zh.md)
 
-<img src="https://raw.githubusercontent.com/long-910/vscode-claude-status/main/docs/screenshots/overview.png" alt="Status bar, tooltip and the Claude Status sidebar in VS Code" />
-
 </div>
+
+```
+🤖 5h ▰▰▱▱▱ 37% →¹¹⁰﹪ | 7d ▰▰▰▱▱ 50% →⁸²﹪ | ∿ $0.42/min | Today $61 | Month $364 | ⟲ 3h 42m
+   └ green/yellow/  └ projection at reset:      └ last 60 s     └ whole dollars       └ 5h window resets in
+     orange/red       red = will overshoot,
+                      orange = close, green = fine
+```
+
+## What Plus adds
+
+A fork of [long-910/vscode-claude-status](https://github.com/long-910/vscode-claude-status) (MIT). Everything
+from the original is still here — dashboard, sidebar, heatmap, budgets — plus:
+
+| | |
+|---|---|
+| **Colour-coded meters** | 5h and 7d each get their own bar and percentage, separated by a pipe: green < 50 %, yellow < 75 %, orange < 90 %, red ≥ 90 %. |
+| **Where you'll land** | A small superscript projection after each meter — where the window ends at reset if you keep the current pace. 5h uses your spend in the **last 15 minutes**, 7d the **last 6 hours**. Red means it will overshoot 100 %. |
+| **Last-minute burn** | `$0.42/min` — what the last 60 seconds cost, with cents. |
+| **Cleaner money** | Today and month in whole dollars; the project figure is dropped when it only repeats today's total. |
+| **Pick what you see** | **Claude Status: Choose Status Bar Items…** — usage, last minute, signed-in email, name, organization, plan, model, today, month, reset timer, data age. |
+| **Signed-in account** | Email (full / username / masked), name, organization and role, plan and model — in the bar and the tooltip. Click the email to copy it. |
+| **Polling you control** | **Claude Status: Set Polling Interval…** — how often the bar redraws (`refreshIntervalSeconds`, default 30 s) and how often the rate-limit % is fetched (`cache.ttlSeconds`). |
+
+How the projection works: the API reports utilization, not a dollar cap, so the extension converts your recent
+local spend into percentage points with the window's own ratio (utilization ÷ cost in that window) and
+extrapolates it to the reset time. Idle means the projection equals today's value. It is an estimate from local
+transcripts, not a figure from Anthropic. The status bar has no font sizes or underlines, so the projection is set
+in superscript digits and coloured instead.
+
+## Install
+
+- **Marketplace:** search **"Claude Status Plus"**, or `code --install-extension paras-lehana.vscode-claude-status-plus`
+- **VSIX:** download it from [Releases](https://github.com/paras-lehana/vscode-claude-status/releases) →
+  Extensions (Ctrl+Shift+X) → **⋯** → **Install from VSIX…**
+
+Uninstall the original **Claude Status** (`long-kudo.vscode-claude-status`) first — both use the same settings and
+commands.
+
+---
+
+*The rest of this page is the original extension's documentation, which still applies.*
 
 ## Highlights
 
@@ -36,8 +68,7 @@
 
 ## Quick Start
 
-1. Install **Claude Status** from the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=long-kudo.vscode-claude-status)
-   or [Open VSX](https://open-vsx.org/extension/long-kudo/vscode-claude-status).
+1. Install **Claude Status Plus** (see [Install](#install)).
 2. Use Claude Code as usual — the status bar shows `🤖 5h:45% 7d:32%` (or your cost on pay-as-you-go plans).
    No setup or extra login is needed.
 3. **Click the status bar item** for the dashboard, or open **Claude Status** in the Activity Bar.
@@ -179,22 +210,22 @@ never call the API.
 
 ## Installation
 
-**Marketplace** — search **"Claude Status"** in the Extensions view, or run:
+**Marketplace** — search **"Claude Status Plus"** in the Extensions view, or run:
 
 ```bash
-code --install-extension long-kudo.vscode-claude-status
+code --install-extension paras-lehana.vscode-claude-status-plus
 ```
 
-**VSIX** — download the `.vsix` from [Releases](https://github.com/long-910/vscode-claude-status/releases), then
+**VSIX** — download the `.vsix` from [Releases](https://github.com/paras-lehana/vscode-claude-status/releases), then
 **Extensions (Ctrl+Shift+X)** → **⋯** → **Install from VSIX…**
 
 **From source**
 
 ```bash
-git clone https://github.com/long-910/vscode-claude-status.git
+git clone https://github.com/paras-lehana/vscode-claude-status.git
 cd vscode-claude-status
 npm install
-npx @vscode/vsce package   # → vscode-claude-status-<version>.vsix
+npx @vscode/vsce package   # → vscode-claude-status-plus-<version>.vsix
 ```
 
 ---
@@ -212,6 +243,9 @@ The extension starts automatically when VS Code opens.
 | **Claude Status: Toggle % / $ Display** | Switch the status bar between % and cost |
 | **Claude Status: Set Budget…** | Set or turn off the daily USD budget |
 | **Claude Status: Export Usage Data…** | Save the daily usage history as CSV or JSON |
+| **Claude Status: Choose Status Bar Items…** | Tick what the status bar shows |
+| **Claude Status: Set Polling Interval…** | Status bar refresh interval or rate-limit API TTL |
+| **Claude Status: Copy Signed-in Email** | Copy the account email (also: click the email) |
 
 ---
 
@@ -240,6 +274,10 @@ All settings live under `claudeStatus` in VS Code Settings. Full reference: [doc
 | `claudeStatus.credentials.path` | `null` | Custom credentials file. User settings only |
 | `claudeStatus.rateLimitApi.enabled` | `true` | Fetch rate-limit % (subscriptions). Off: no API calls; the last cached % stays visible with `[Xm ago]` |
 | `claudeStatus.cache.ttlSeconds` | `300` | Rate-limit cache TTL (60–3600 s) |
+| `claudeStatus.refreshIntervalSeconds` | `30` | Status bar refresh / polling interval (10–3600 s); no extra API calls |
+| `claudeStatus.statusBar.items` | `["usage","lastMinute","costToday","costMonth","reset5h","email"]` | What the status bar shows, in order: usage, lastMinute, email, name, organization, plan, model, costToday, costMonth, reset5h, lastUpdated |
+| `claudeStatus.statusBar.separator` | `" | "` | Text between status bar items |
+| `claudeStatus.account.emailDisplay` | `"full"` | Email in the status bar: full, username, masked |
 | `claudeStatus.realtime.enabled` | `false` | Keep the rate-limit % fresh while Claude Code is idle too (at most every 5 min, ≈ 12 small API calls per idle hour) |
 
 ### Budgets & notifications
@@ -324,4 +362,4 @@ Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md). Thanks to 
 
 ## License
 
-[MIT](LICENSE) — © 2026 long-910
+[MIT](LICENSE) — © 2026 long-910 (original extension). Plus additions by Paras Lehana, same licence.

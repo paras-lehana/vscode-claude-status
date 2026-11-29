@@ -8,6 +8,8 @@ import { getAllProjectCosts, ProjectCostData } from './projectCost';
 import { computePrediction, PredictionData } from './prediction';
 import { getHeatmapData as computeHeatmapData, HeatmapData } from '../webview/heatmap';
 import { config } from '../config';
+import { readAccountProfile, AccountProfile } from './accountInfo';
+import { readConfiguredModel } from './claudeSettings';
 
 export { PredictionData, HeatmapData };
 
@@ -30,10 +32,17 @@ export interface ClaudeUsageData {
   tokensCacheCreate5h: number
   costByModel5h: Record<string, number>
   pricingByModel5h: Record<string, PricingSource>
+  cost1m?: number    // last 60 s
+  cost15m?: number   // last 15 min — 5h projection pace
+  cost6h?: number    // last 6 h — 7d projection pace
 
   // Rate limit metadata
   has7dLimit: boolean      // false for plans without a 7d window or non-Claude.ai providers
   providerType: ClaudeProvider
+
+  // Signed-in account (from ~/.claude.json) and default model (from settings.json)
+  account?: AccountProfile | null
+  model?: string | null
 
   // Metadata
   lastUpdated: Date
@@ -100,7 +109,12 @@ export class DataManager {
   }
 
   async getUsageData(forceRefresh = false): Promise<ClaudeUsageData> {
-    const [localUsage, cache] = await Promise.all([readAllUsage(config.costOptions), readCache()]);
+    const [localUsage, cache, account, model] = await Promise.all([
+      readAllUsage(config.costOptions),
+      readCache(),
+      readAccountProfile().catch(() => null),
+      readConfiguredModel().catch(() => null),
+    ]);
 
     // Determine provider type (user config or auto-detection)
     const configuredProvider = config.claudeProvider;
@@ -155,6 +169,8 @@ export class DataManager {
       has7dLimit: rateLimitData?.has7dLimit ?? false,
       providerType,
       ...localUsage,
+      account,
+      model,
       lastUpdated: new Date(),
       cacheAge,
       dataSource,

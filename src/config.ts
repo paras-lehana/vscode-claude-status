@@ -33,6 +33,33 @@ export class ExtensionConfig {
     return this.cfg.get('statusBar.showSparkline', false);
   }
 
+  /** Ordered list of segments shown in the status bar item. */
+  get statusBarItems(): StatusBarItemId[] {
+    const v = this.cfg.get<unknown>('statusBar.items', DEFAULT_STATUS_BAR_ITEMS);
+    if (!Array.isArray(v)) { return [...DEFAULT_STATUS_BAR_ITEMS]; }
+    const seen = new Set<StatusBarItemId>();
+    for (const x of v) {
+      if (typeof x === 'string' && (STATUS_BAR_ITEM_IDS as readonly string[]).includes(x)) {
+        seen.add(x as StatusBarItemId);
+      }
+    }
+    return [...seen];
+  }
+
+  get statusBarSeparator(): string {
+    return this.cfg.get('statusBar.separator', ' | ');
+  }
+
+  get emailDisplay(): 'full' | 'username' | 'masked' {
+    return this.cfg.get('account.emailDisplay', 'full');
+  }
+
+  /** How often the status bar re-renders (and an idle realtime poll may run), in seconds. */
+  get refreshIntervalSeconds(): number {
+    const v = this.cfg.get<number>('refreshIntervalSeconds', 30);
+    return typeof v === 'number' && isFinite(v) ? Math.min(3600, Math.max(10, Math.round(v))) : 30;
+  }
+
   get cacheTtlSeconds(): number {
     return this.cfg.get('cache.ttlSeconds', 300);
   }
@@ -127,6 +154,26 @@ export class ExtensionConfig {
   async setStatusBarFormat(value: string | null): Promise<void> {
     await this.cfg.update('statusBar.format', value || null, vscode.ConfigurationTarget.Global);
   }
+
+  async setStatusBarItems(items: StatusBarItemId[]): Promise<void> {
+    await this.cfg.update('statusBar.items', items, vscode.ConfigurationTarget.Global);
+  }
+
+  async setRefreshIntervalSeconds(value: number): Promise<void> {
+    await this.cfg.update('refreshIntervalSeconds', value, vscode.ConfigurationTarget.Global);
+  }
+
+  async setCacheTtlSeconds(value: number): Promise<void> {
+    await this.cfg.update('cache.ttlSeconds', value, vscode.ConfigurationTarget.Global);
+  }
 }
+
+/** Segments the status bar can show, in the order the picker lists them. */
+export const STATUS_BAR_ITEM_IDS = [
+  'usage', 'lastMinute', 'email', 'name', 'organization', 'plan', 'model',
+  'costToday', 'costMonth', 'reset5h', 'lastUpdated',
+] as const;
+export type StatusBarItemId = typeof STATUS_BAR_ITEM_IDS[number];
+export const DEFAULT_STATUS_BAR_ITEMS: StatusBarItemId[] = ['usage', 'lastMinute', 'costToday', 'costMonth', 'reset5h', 'email'];
 
 export const config = new ExtensionConfig();

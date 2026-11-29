@@ -1,10 +1,10 @@
 {
-  "name": "vscode-claude-status",
+  "name": "vscode-claude-status-plus",
   "displayName": "%ext.displayName%",
   "description": "%ext.description%",
   "l10n": "./l10n",
-  "version": "0.9.0",
-  "publisher": "long-kudo",
+  "version": "0.11.0",
+  "publisher": "paras-lehana",
   "engines": {
     "vscode": "^1.82.0"
   },
@@ -30,16 +30,16 @@
     "color": "#1f1f1f",
     "theme": "dark"
   },
-  "homepage": "https://github.com/long-910/vscode-claude-status#readme",
+  "homepage": "https://github.com/paras-lehana/vscode-claude-status#readme",
   "repository": {
     "type": "git",
-    "url": "https://github.com/long-910/vscode-claude-status"
+    "url": "https://github.com/paras-lehana/vscode-claude-status"
   },
   "sponsor": {
     "url": "https://github.com/sponsors/long-910"
   },
   "bugs": {
-    "url": "https://github.com/long-910/vscode-claude-status/issues"
+    "url": "https://github.com/paras-lehana/vscode-claude-status/issues"
   },
   "license": "MIT",
   "activationEvents": [
@@ -67,6 +67,18 @@
       {
         "command": "vscode-claude-status.exportUsage",
         "title": "%cmd.exportUsage%"
+      },
+      {
+        "command": "vscode-claude-status.chooseStatusBarItems",
+        "title": "%cmd.chooseStatusBarItems%"
+      },
+      {
+        "command": "vscode-claude-status.setRefreshInterval",
+        "title": "%cmd.setRefreshInterval%"
+      },
+      {
+        "command": "vscode-claude-status.copyAccountEmail",
+        "title": "%cmd.copyAccountEmail%"
       }
     ],
     "viewsContainers": {
@@ -284,14 +296,80 @@
           "markdownDescription": "%config.pricing.modelOverrides.desc%",
           "additionalProperties": {
             "type": "object",
-            "required": ["inputPerMillion", "outputPerMillion"],
+            "required": [
+              "inputPerMillion",
+              "outputPerMillion"
+            ],
             "properties": {
-              "inputPerMillion": { "type": "number", "minimum": 0 },
-              "outputPerMillion": { "type": "number", "minimum": 0 },
-              "cacheReadPerMillion": { "type": "number", "minimum": 0 },
-              "cacheCreatePerMillion": { "type": "number", "minimum": 0 }
+              "inputPerMillion": {
+                "type": "number",
+                "minimum": 0
+              },
+              "outputPerMillion": {
+                "type": "number",
+                "minimum": 0
+              },
+              "cacheReadPerMillion": {
+                "type": "number",
+                "minimum": 0
+              },
+              "cacheCreatePerMillion": {
+                "type": "number",
+                "minimum": 0
+              }
             }
           }
+        },
+        "claudeStatus.statusBar.items": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "usage",
+              "lastMinute",
+              "email",
+              "name",
+              "organization",
+              "plan",
+              "model",
+              "costToday",
+              "costMonth",
+              "reset5h",
+              "lastUpdated"
+            ]
+          },
+          "uniqueItems": true,
+          "default": [
+            "usage",
+            "lastMinute",
+            "costToday",
+            "costMonth",
+            "reset5h",
+            "email"
+          ],
+          "markdownDescription": "%config.statusBar.items.desc%"
+        },
+        "claudeStatus.statusBar.separator": {
+          "type": "string",
+          "default": " | ",
+          "description": "%config.statusBar.separator.desc%"
+        },
+        "claudeStatus.account.emailDisplay": {
+          "type": "string",
+          "enum": [
+            "full",
+            "username",
+            "masked"
+          ],
+          "default": "full",
+          "description": "%config.account.emailDisplay.desc%"
+        },
+        "claudeStatus.refreshIntervalSeconds": {
+          "type": "number",
+          "default": 30,
+          "minimum": 10,
+          "maximum": 3600,
+          "description": "%config.refreshIntervalSeconds.desc%"
         }
       }
     }
