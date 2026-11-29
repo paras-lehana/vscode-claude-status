@@ -32,6 +32,9 @@ export interface ClaudeUsageData {
   tokensCacheCreate5h: number
   costByModel5h: Record<string, number>
   pricingByModel5h: Record<string, PricingSource>
+  cost1m?: number    // last 60 s
+  cost15m?: number   // last 15 min — 5h projection pace
+  cost6h?: number    // last 6 h — 7d projection pace
 
   // Rate limit metadata
   has7dLimit: boolean      // false for plans without a 7d window or non-Claude.ai providers

@@ -3,7 +3,7 @@
   "displayName": "%ext.displayName%",
   "description": "%ext.description%",
   "l10n": "./l10n",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "publisher": "paras-lehana",
   "engines": {
     "vscode": "^1.82.0"
@@ -326,6 +326,7 @@
             "type": "string",
             "enum": [
               "usage",
+              "lastMinute",
               "email",
               "name",
               "organization",
@@ -340,6 +341,10 @@
           "uniqueItems": true,
           "default": [
             "usage",
+            "lastMinute",
+            "costToday",
+            "costMonth",
+            "reset5h",
             "email"
           ],
           "markdownDescription": "%config.statusBar.items.desc%"
@@ -361,7 +366,7 @@
         },
         "claudeStatus.refreshIntervalSeconds": {
           "type": "number",
-          "default": 60,
+          "default": 30,
           "minimum": 10,
           "maximum": 3600,
           "description": "%config.refreshIntervalSeconds.desc%"

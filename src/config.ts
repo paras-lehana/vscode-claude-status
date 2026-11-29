@@ -56,8 +56,8 @@ export class ExtensionConfig {
 
   /** How often the status bar re-renders (and an idle realtime poll may run), in seconds. */
   get refreshIntervalSeconds(): number {
-    const v = this.cfg.get<number>('refreshIntervalSeconds', 60);
-    return typeof v === 'number' && isFinite(v) ? Math.min(3600, Math.max(10, Math.round(v))) : 60;
+    const v = this.cfg.get<number>('refreshIntervalSeconds', 30);
+    return typeof v === 'number' && isFinite(v) ? Math.min(3600, Math.max(10, Math.round(v))) : 30;
   }
 
   get cacheTtlSeconds(): number {
@@ -170,10 +170,10 @@ export class ExtensionConfig {
 
 /** Segments the status bar can show, in the order the picker lists them. */
 export const STATUS_BAR_ITEM_IDS = [
-  'usage', 'email', 'name', 'organization', 'plan', 'model',
+  'usage', 'lastMinute', 'email', 'name', 'organization', 'plan', 'model',
   'costToday', 'costMonth', 'reset5h', 'lastUpdated',
 ] as const;
 export type StatusBarItemId = typeof STATUS_BAR_ITEM_IDS[number];
-export const DEFAULT_STATUS_BAR_ITEMS: StatusBarItemId[] = ['usage', 'email'];
+export const DEFAULT_STATUS_BAR_ITEMS: StatusBarItemId[] = ['usage', 'lastMinute', 'costToday', 'costMonth', 'reset5h', 'email'];
 
 export const config = new ExtensionConfig();

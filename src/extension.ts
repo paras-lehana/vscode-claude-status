@@ -10,7 +10,8 @@ import { config, STATUS_BAR_ITEM_IDS, StatusBarItemId } from './config';
 function itemTitle(id: StatusBarItemId): string {
   const t = vscode.l10n.t;
   switch (id) {
-    case 'usage': return t('Usage (5h / 7d % or cost)');
+    case 'usage': return t('Usage: colour-coded 5h | 7d meters with projections');
+    case 'lastMinute': return t('Cost in the last minute');
     case 'email': return t('Signed-in email');
     case 'name': return t('Account name');
     case 'organization': return t('Organization');

@@ -1,5 +1,5 @@
 {
-  "ext.displayName": "Claude Status",
+  "ext.displayName": "Claude Status Plus",
   "ext.description": "在 VSCode 状态栏中显示 Claude Code 的令牌用量与费用",
   "cmd.openDashboard": "Claude Status: 打开仪表板",
   "cmd.refresh": "Claude Status: 立即刷新",
@@ -43,8 +43,8 @@
   "cmd.chooseStatusBarItems": "Claude Status: Choose Status Bar Items...",
   "cmd.setRefreshInterval": "Claude Status: Set Polling Interval...",
   "cmd.copyAccountEmail": "Claude Status: Copy Signed-in Email",
-  "config.statusBar.items.desc": "What the status bar shows, in order. `usage` is the standard 5h / 7d % (or cost) label; the others are the signed-in `email`, account `name`, `organization`, `plan` (seat tier), default `model`, `costToday`, `costMonth`, `reset5h` (time to the 5h reset) and `lastUpdated` (age of the rate-limit data). Pick them with **Claude Status: Choose Status Bar Items...**. An empty list shows `usage`.",
+  "config.statusBar.items.desc": "What the status bar shows, in order. `usage` = colour-coded 5h | 7d meters (green < 50%, yellow < 75%, orange < 90%, red) each followed by a small projection of where the window ends at reset (→¹¹⁰﹪; red = will overshoot, orange = close, green = fine; 5h uses the pace of the last 15 min, 7d the last 6 h). Others: `lastMinute` (cost in the last minute), signed-in `email`, account `name`, `organization`, `plan`, default `model`, `costToday`, `costMonth` (whole dollars), `reset5h`, `lastUpdated`. Pick with **Claude Status: Choose Status Bar Items...**.",
   "config.statusBar.separator.desc": "Text placed between the status bar items chosen in statusBar.items.",
   "config.account.emailDisplay.desc": "How the signed-in email is shown in the status bar: full address, username only (before @), or masked (pa••@example.com). The tooltip always shows the full address.",
-  "config.refreshIntervalSeconds.desc": "How often (seconds, 10-3600) the status bar re-reads local usage and redraws. Does not add API calls: the 5h / 7d % is still fetched at most every cache.ttlSeconds."
+  "config.refreshIntervalSeconds.desc": "How often (seconds, 10-3600) the status bar re-reads local usage and redraws (the last-minute cost and projections update at this pace). Does not add API calls: the 5h / 7d % is still fetched at most every cache.ttlSeconds."
 }

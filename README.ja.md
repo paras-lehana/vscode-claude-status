@@ -233,8 +233,8 @@ npx @vscode/vsce package   # → vscode-claude-status-<version>.vsix
 | `claudeStatus.credentials.path` | `null` | 認証情報ファイルのカスタムパス。ユーザー設定のみ |
 | `claudeStatus.rateLimitApi.enabled` | `true` | レート制限 % を取得（サブスク）。オフ: API を呼ばず、最後にキャッシュした % を `[Xm ago]` 付きで表示 |
 | `claudeStatus.cache.ttlSeconds` | `300` | レート制限キャッシュの TTL（60–3600 秒） |
-| `claudeStatus.refreshIntervalSeconds` | `60` | Status bar refresh / polling interval (10–3600 s); no extra API calls |
-| `claudeStatus.statusBar.items` | `["usage","email"]` | What the status bar shows, in order: usage, email, name, organization, plan, model, costToday, costMonth, reset5h, lastUpdated |
+| `claudeStatus.refreshIntervalSeconds` | `30` | Status bar refresh / polling interval (10–3600 s); no extra API calls |
+| `claudeStatus.statusBar.items` | `["usage","lastMinute","costToday","costMonth","reset5h","email"]` | What the status bar shows, in order: usage, lastMinute, email, name, organization, plan, model, costToday, costMonth, reset5h, lastUpdated |
 | `claudeStatus.statusBar.separator` | `" | "` | Text between status bar items |
 | `claudeStatus.account.emailDisplay` | `"full"` | Email in the status bar: full, username, masked |
 | `claudeStatus.realtime.enabled` | `false` | Claude Code がアイドルの間もレート制限 % を更新（最短5分間隔、アイドル1時間あたり約12回の小さな API 呼び出し） |

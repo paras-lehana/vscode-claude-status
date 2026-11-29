@@ -9,6 +9,25 @@ versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.11.0] — Claude Status Plus
+
+### Added
+
+- **Colour-coded meters** — the usage item is now `5h ▰▰▱▱▱ 37% | 7d ▰▰▰▱▱ 50%`, each meter coloured
+  green < 50 %, yellow < 75 %, orange < 90 %, red ≥ 90 % (rendered as separate status bar items, since one
+  item can only have one colour).
+- **Projections** — a superscript `→¹¹⁰﹪` after each meter: where the window ends at reset at the current
+  pace (5h: last 15 min of local spend; 7d: last 6 h), coloured red (will overshoot), orange (≥ 85 %) or green.
+  Also in the tooltip. Pure function in `src/data/projection.ts`.
+- **`lastMinute` item** — cost of the last 60 seconds, e.g. `$0.42/min`.
+
+### Changed
+
+- Today / month items show whole dollars (`Today $61`, `Month $1,364`).
+- The project cost is hidden when it equals today's total.
+- Default items: usage, lastMinute, costToday, costMonth, reset5h, email; default refresh 30 s.
+- Display name **Claude Status Plus**; README rewritten for the fork.
+
 ## [0.10.0] — fork paras-lehana/vscode-claude-status
 
 ### Added
