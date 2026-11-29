@@ -39,5 +39,12 @@
   "config.pricing.modelOverrides.desc": "モデルごとの単価（USD / 1M トークン）。組み込みの単価表より優先されます。新しくリリースされたモデルや価格改定に、拡張機能の更新を待たずに対応できます。キーはモデル ID の一部と照合されます（最長一致）。例: `{ \"claude-opus-6\": { \"inputPerMillion\": 4, \"outputPerMillion\": 20 } }`。キャッシュ読み取りは入力の 0.1 倍、キャッシュ作成は 1.25 倍が既定値です。",
   "config.payAsYouGo.showTimeWindows.desc": "従量課金（従量課金の Claude.ai プラン・APIキー・AWS Bedrock）で、5時間 / 7日ウィンドウの使用量を表示します。これらのウィンドウは Claude.ai サブスクリプションのレート制限の概念のため、オフにすると代わりに今日のコストを表示します。Claude.ai の Pro / Max / シート型サブスクリプションには影響しません。",
   "config.claudeProvider.claudeAiUsage": "従量課金プランの Claude.ai ログイン（API レートで課金される従量課金のエンタープライズなど）— 5h / 7d ウィンドウなし、トークンコストのみ表示し、レート制限 API は呼び出しません。Claude Code のアカウント情報から自動検出されます。",
-  "config.budget.monthlyUsd.desc": "当月（暦月）の支出予算（USD、null = 無効）。従量課金のエンタープライズで設定された利用上限（spend limit）に合わせる、などの用途に使えます。ダッシュボード・サイドバー・ツールチップに表示され、budget.alertThresholdPercent に達すると月に1回警告します。"
+  "config.budget.monthlyUsd.desc": "当月（暦月）の支出予算（USD、null = 無効）。従量課金のエンタープライズで設定された利用上限（spend limit）に合わせる、などの用途に使えます。ダッシュボード・サイドバー・ツールチップに表示され、budget.alertThresholdPercent に達すると月に1回警告します。",
+  "cmd.chooseStatusBarItems": "Claude Status: Choose Status Bar Items...",
+  "cmd.setRefreshInterval": "Claude Status: Set Polling Interval...",
+  "cmd.copyAccountEmail": "Claude Status: Copy Signed-in Email",
+  "config.statusBar.items.desc": "What the status bar shows, in order. `usage` is the standard 5h / 7d % (or cost) label; the others are the signed-in `email`, account `name`, `organization`, `plan` (seat tier), default `model`, `costToday`, `costMonth`, `reset5h` (time to the 5h reset) and `lastUpdated` (age of the rate-limit data). Pick them with **Claude Status: Choose Status Bar Items...**. An empty list shows `usage`.",
+  "config.statusBar.separator.desc": "Text placed between the status bar items chosen in statusBar.items.",
+  "config.account.emailDisplay.desc": "How the signed-in email is shown in the status bar: full address, username only (before @), or masked (pa••@example.com). The tooltip always shows the full address.",
+  "config.refreshIntervalSeconds.desc": "How often (seconds, 10-3600) the status bar re-reads local usage and redraws. Does not add API calls: the 5h / 7d % is still fetched at most every cache.ttlSeconds."
 }

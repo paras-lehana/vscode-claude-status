@@ -4,6 +4,8 @@
 
 # vscode-claude-status
 
+> **Fork (paras-lehana), v0.10.0 adds:** choosable status bar items (email, name, organization, plan, model, costs, reset time), a configurable polling interval and an account section in the tooltip. See the [CHANGELOG](CHANGELOG.md). Upstream: long-910/vscode-claude-status.
+
 **Claude Code token usage & cost — always visible in your VS Code status bar.**
 
 [![VS Marketplace](https://img.shields.io/visual-studio-marketplace/v/long-kudo.vscode-claude-status?style=flat-square&logo=visualstudiocode)](https://marketplace.visualstudio.com/items?itemName=long-kudo.vscode-claude-status)
@@ -240,6 +242,10 @@ All settings live under `claudeStatus` in VS Code Settings. Full reference: [doc
 | `claudeStatus.credentials.path` | `null` | Custom credentials file. User settings only |
 | `claudeStatus.rateLimitApi.enabled` | `true` | Fetch rate-limit % (subscriptions). Off: no API calls; the last cached % stays visible with `[Xm ago]` |
 | `claudeStatus.cache.ttlSeconds` | `300` | Rate-limit cache TTL (60–3600 s) |
+| `claudeStatus.refreshIntervalSeconds` | `60` | Status bar refresh / polling interval (10–3600 s); no extra API calls |
+| `claudeStatus.statusBar.items` | `["usage","email"]` | What the status bar shows, in order: usage, email, name, organization, plan, model, costToday, costMonth, reset5h, lastUpdated |
+| `claudeStatus.statusBar.separator` | `" | "` | Text between status bar items |
+| `claudeStatus.account.emailDisplay` | `"full"` | Email in the status bar: full, username, masked |
 | `claudeStatus.realtime.enabled` | `false` | Keep the rate-limit % fresh while Claude Code is idle too (at most every 5 min, ≈ 12 small API calls per idle hour) |
 
 ### Budgets & notifications

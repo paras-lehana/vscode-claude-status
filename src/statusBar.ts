@@ -1,7 +1,8 @@
 import * as vscode from 'vscode';
 import { ClaudeUsageData, ProjectCostData } from './data/dataManager';
 import type { ClaudeProvider } from './data/apiClient';
-import { config } from './config';
+import { config, StatusBarItemId } from './config';
+import { shortModelName } from './data/claudeSettings';
 import { formatDuration as formatDurationWith } from './webview/formatDuration';
 
 /** "1h 30m" etc., localized. One algorithm (with its 60m / 24h rollover) for every surface. */
@@ -61,9 +62,74 @@ function truncateName(name: string): string {
   return name.length > 12 ? name.slice(0, 11) + '…' : name;
 }
 
+/** Email as configured by claudeStatus.account.emailDisplay. */
+export function formatEmail(email: string, mode: 'full' | 'username' | 'masked' = config.emailDisplay): string {
+  const at = email.indexOf('@');
+  if (at <= 0 || mode === 'full') { return email; }
+  const user = email.slice(0, at);
+  if (mode === 'username') { return user; }
+  const keep = user.length <= 2 ? user.slice(0, 1) : user.slice(0, 2);
+  return `${keep}${'•'.repeat(Math.max(1, Math.min(4, user.length - keep.length)))}${email.slice(at)}`;
+}
+
+function titleCase(s: string): string {
+  return s.split(/[_\s-]+/).filter(Boolean).map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ');
+}
+
+/** "Max", "Team Standard", … from the seat tier; falls back to the provider name. */
+export function planLabel(data: Pick<ClaudeUsageData, 'account' | 'providerType'>): string {
+  const tier = data.account?.seatTier;
+  if (tier) { return titleCase(tier); }
+  return providerLabel(data.providerType);
+}
+
+/** Text of one configurable status bar segment, or null when there is nothing to show. */
+export function buildItemText(
+  id: StatusBarItemId, data: ClaudeUsageData, projectCosts: ProjectCostData[] = [],
+): string | null {
+  const a = data.account;
+  switch (id) {
+    case 'usage': return buildLabel(data, projectCosts);
+    case 'email': return a?.email ? `$(account) ${formatEmail(a.email)}` : null;
+    case 'name': return a?.displayName ? `$(person) ${a.displayName}` : null;
+    case 'organization': return a?.organizationName ? `$(organization) ${a.organizationName}` : null;
+    case 'plan': return `$(star-empty) ${planLabel(data)}`;
+    case 'model': return data.model ? `$(sparkle) ${shortModelName(data.model)}` : null;
+    case 'costToday': return `${vscode.l10n.t('Today')} $${data.costDay.toFixed(2)}`;
+    case 'costMonth': return `${vscode.l10n.t('Month')} $${data.costMonth.toFixed(2)}`;
+    case 'reset5h':
+      return data.providerType === 'claude-ai' && data.resetIn5h > 0
+        ? `$(history) ${formatDuration(data.resetIn5h)}` : null;
+    case 'lastUpdated':
+      return `$(sync) ${data.cacheAge < 60 ? vscode.l10n.t('just now') : formatDuration(data.cacheAge)}`;
+  }
+}
+
+/**
+ * Full status bar text: the segments chosen in claudeStatus.statusBar.items, in
+ * order, joined by claudeStatus.statusBar.separator. Not-logged-in / no-data
+ * states and an empty selection fall back to the standard usage label.
+ */
+export function buildStatusText(
+  data: ClaudeUsageData, projectCosts: ProjectCostData[] = [],
+  items: StatusBarItemId[] = config.statusBarItems, separator: string = config.statusBarSeparator,
+): string {
+  if (data.dataSource === 'no-credentials' || data.dataSource === 'no-data' || items.length === 0) {
+    return buildLabel(data, projectCosts);
+  }
+  const parts = items.map(id => buildItemText(id, data, projectCosts)).filter((s): s is string => !!s);
+  return parts.length ? parts.join(separator) : buildLabel(data, projectCosts);
+}
+
 function applyFormat(format: string, data: ClaudeUsageData): string {
   const { utilization5h, utilization7d, cost5h, cost7d, costDay } = data;
+  const a = data.account;
   return format
+    .replace(/\$\{email\}/g, a?.email ? formatEmail(a.email) : '')
+    .replace(/\$\{name\}/g, a?.displayName ?? '')
+    .replace(/\$\{org\}/g, a?.organizationName ?? '')
+    .replace(/\$\{plan\}/g, planLabel(data))
+    .replace(/\$\{model\}/g, data.model ? shortModelName(data.model) : '')
     .replace(/\$\{usage5h\}/g, `${Math.round(utilization5h * 100)}`)
     .replace(/\$\{usage7d\}/g, `${Math.round(utilization7d * 100)}`)
     .replace(/\$\{bar5h\}/g, buildUtilizationBar(utilization5h))
@@ -209,6 +275,19 @@ export function buildTooltip(data: ClaudeUsageData, projectCosts: ProjectCostDat
     }
   }
 
+  const account = data.account;
+  if (account || data.model) {
+    lines.push('', vscode.l10n.t('Account'), '─────────────────────────────');
+    if (account?.email) { lines.push(`${vscode.l10n.t('Email')}: ${account.email}`); }
+    if (account?.displayName) { lines.push(`${vscode.l10n.t('Name')}: ${account.displayName}`); }
+    if (account?.organizationName) {
+      const role = account.organizationRole ? ` (${account.organizationRole})` : '';
+      lines.push(`${vscode.l10n.t('Organization')}: ${account.organizationName}${role}`);
+    }
+    if (account) { lines.push(`${vscode.l10n.t('Plan')}: ${planLabel(data)}`); }
+    if (data.model) { lines.push(`${vscode.l10n.t('Model')}: ${shortModelName(data.model)} (${data.model})`); }
+  }
+
   lines.push('', vscode.l10n.t('Last updated: {0}', lastUpdated), vscode.l10n.t('Click to open dashboard →'));
   return lines.join('\n');
 }
@@ -265,7 +344,7 @@ export class StatusBarManager {
   }
 
   update(data: ClaudeUsageData, projectCosts: ProjectCostData[] = []): void {
-    this.item.text = buildLabel(data, projectCosts);
+    this.item.text = buildStatusText(data, projectCosts);
     this.item.tooltip = buildTooltip(data, projectCosts);
     applyColor(this.item, data);
   }

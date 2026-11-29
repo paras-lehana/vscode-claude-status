@@ -9,6 +9,21 @@ versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.10.0] — fork paras-lehana/vscode-claude-status
+
+### Added
+
+- **Choose what the status bar shows** — `claudeStatus.statusBar.items` (ordered): usage, signed-in email,
+  account name, organization, plan (seat tier), default model, cost today, cost this month, time to the
+  5h reset, rate-limit data age. Command **Claude Status: Choose Status Bar Items...** (multi-select);
+  `statusBar.separator` sets the text between items.
+- **Signed-in account** — email, name, organization (role), plan and default model in the tooltip;
+  `account.emailDisplay` = full / username / masked for the status bar; **Copy Signed-in Email** command;
+  custom-format placeholders `${email}`, `${name}`, `${org}`, `${plan}`, `${model}`.
+- **Polling interval** — `claudeStatus.refreshIntervalSeconds` (10–3600 s, default 60) replaces the fixed
+  60 s redraw timer and applies without a reload. **Claude Status: Set Polling Interval...** sets it or the
+  rate-limit API TTL (`cache.ttlSeconds`). API calls still follow the existing limits.
+
 ### Changed
 
 - **README (English / 日本語 / 中文) reorganized** — highlights and a quick start up front, a

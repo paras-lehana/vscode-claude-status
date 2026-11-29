@@ -229,6 +229,10 @@ npx @vscode/vsce package   # → vscode-claude-status-<version>.vsix
 | `claudeStatus.credentials.path` | `null` | 自定义凭证文件路径。仅用户设置 |
 | `claudeStatus.rateLimitApi.enabled` | `true` | 获取速率限制 %（订阅）。关闭后不调用 API，继续显示上次缓存的 % 并附 `[Xm ago]` |
 | `claudeStatus.cache.ttlSeconds` | `300` | 速率限制缓存 TTL（60–3600 秒） |
+| `claudeStatus.refreshIntervalSeconds` | `60` | Status bar refresh / polling interval (10–3600 s); no extra API calls |
+| `claudeStatus.statusBar.items` | `["usage","email"]` | What the status bar shows, in order: usage, email, name, organization, plan, model, costToday, costMonth, reset5h, lastUpdated |
+| `claudeStatus.statusBar.separator` | `" | "` | Text between status bar items |
+| `claudeStatus.account.emailDisplay` | `"full"` | Email in the status bar: full, username, masked |
 | `claudeStatus.realtime.enabled` | `false` | Claude Code 空闲时也保持速率限制 % 最新（最多每 5 分钟一次，每空闲小时约 12 次小型 API 调用） |
 
 ### 预算与通知

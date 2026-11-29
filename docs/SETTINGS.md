@@ -24,6 +24,9 @@ Contents: [Settings](#all-settings) · [Custom status bar format](#custom-status
 | `statusBar.showProjectCost` | boolean | `true` | Show current project cost in the status bar. |
 | `statusBar.format` | string \| null | `null` | Custom status bar format string. Placeholders: ${usage5h} / ${usage7d} (utilization 0-100), ${bar5h} / ${bar7d} (▰▰▱▱▱ meters), ${cost5h}, ${cost7d}, ${costDay}, ${costMonth} (USD, e.g. 1.23), ${reset5h} / ${reset7d} (time until the 5h / 7d window resets, e.g. 1h 23m). Set to null to use the default format. |
 | `statusBar.showSparkline` | boolean | `false` | Show a compact utilization meter (▰▰▰▱▱) next to the 5h percentage in the status bar (percent mode, Claude.ai only). Custom formats can use the ${bar5h} / ${bar7d} placeholders instead. |
+| `statusBar.items` | array of `"usage"` | `"email"` | `"name"` | `"organization"` | `"plan"` | `"model"` | `"costToday"` | `"costMonth"` | `"reset5h"` | `"lastUpdated"` | `["usage","email"]` | What the status bar shows, in order. `usage` is the standard label (or the custom `statusBar.format`); `email`, `name`, `organization` and `plan` (seat tier) come from Claude Code's signed-in account in `~/.claude.json`; `model` is the default model from `<claudeHome>/settings.json`; `lastUpdated` is the age of the rate-limit data. Choose with **Claude Status: Choose Status Bar Items...**. Items with nothing to show are skipped; an empty list shows `usage`. |
+| `statusBar.separator` | string | `" | "` | Text between the items in `statusBar.items`. |
+| `account.emailDisplay` | `"full"` | `"username"` | `"masked"` | `"full"` | How the email is shown in the status bar. The tooltip always shows the full address. |
 | `payAsYouGo.showTimeWindows` | boolean | `true` | Show 5-hour / 7-day window figures for pay-as-you-go usage (usage-based Claude.ai plans, API key, AWS Bedrock). These windows are Claude.ai subscription rate limits; turn this off to show today's cost instead. Has no effect on Claude.ai Pro / Max / seat-based subscriptions. |
 | `heatmap.days` | `30` \| `60` \| `90` | `90` | Number of days shown in the usage heatmap. |
 
@@ -35,6 +38,7 @@ Contents: [Settings](#all-settings) · [Custom status bar format](#custom-status
 | `claudeHome` | string | `".claude"` | Claude Code data directory (projects, credentials, cache). Relative paths resolve against the home directory; absolute paths and ~ are supported. Default: .claude (~/.claude). *(user settings only)* |
 | `credentials.path` | string \| null | `null` | Custom path to the Claude credentials file. Leave null to use <claudeHome>/.credentials.json (macOS falls back to the Keychain). *(user settings only)* |
 | `rateLimitApi.enabled` | boolean | `true` | Enable fetching rate-limit utilization (5h/7d %) from the Anthropic API (Claude.ai subscriptions only). When disabled, no new API calls are made: the last cached percentages are still shown with an age suffix (e.g. [10m ago]); without a cache only local token cost is shown. Default: true — API consumption is negligible because calls are made only while Claude Code is actively running. |
+| `refreshIntervalSeconds` | number (10–3600) | `60` | How often the status bar re-reads local usage and redraws (and when an idle `realtime` poll may run). Does not add API calls — the rate-limit API is still limited by `cache.ttlSeconds` and the 5-minute idle floor. Set with **Claude Status: Set Polling Interval...**. |
 | `cache.ttlSeconds` | number (60–3600) | `300` | Cache TTL in seconds. API is not called more often than this when Claude Code is idle. |
 | `realtime.enabled` | boolean | `false` | Also refresh the rate-limit % while Claude Code is idle (Claude.ai subscriptions; requires rateLimitApi.enabled). Idle polling happens every cache.ttlSeconds but never more often than every 5 minutes — about 12 small API calls per idle hour. |
 
@@ -92,6 +96,11 @@ Set `claudeStatus.statusBar.format` to a template string to replace the default 
 | `${costMonth}` | decimal string | `45.10` | Local token cost this calendar month (USD, 2 decimal places). |
 | `${reset5h}` | duration | `1h 23m` | Time until the 5h rate-limit window resets. |
 | `${reset7d}` | duration | `2d 4h` | Time until the 7d rate-limit window resets. |
+| `${email}` | string | `me@example.com` | Signed-in email, shown per `account.emailDisplay`. Empty when not known. |
+| `${name}` | string | `Paras` | Account display name. |
+| `${org}` | string | `Acme` | Organization name. |
+| `${plan}` | string | `Max` | Seat tier, or the provider name when unknown. |
+| `${model}` | string | `Opus 5.5` | Default model from Claude Code's settings. |
 
 ### Examples
 
@@ -127,6 +136,9 @@ Set `claudeStatus.statusBar.format` to a template string to replace the default 
 | `vscode-claude-status.toggleDisplayMode` | Claude Status: Toggle % / $ Display | Switch `displayMode` |
 | `vscode-claude-status.setBudget` | Claude Status: Set Budget... | Set or clear the **daily** budget (`budget.dailyUsd`); weekly / monthly budgets are set in Settings |
 | `vscode-claude-status.exportUsage` | Claude Status: Export Usage Data... | Export the daily history (see below) |
+| `vscode-claude-status.chooseStatusBarItems` | Claude Status: Choose Status Bar Items... | Tick which items (`statusBar.items`) the status bar shows |
+| `vscode-claude-status.setRefreshInterval` | Claude Status: Set Polling Interval... | Set `refreshIntervalSeconds` (status bar refresh) or `cache.ttlSeconds` (rate-limit API polling) |
+| `vscode-claude-status.copyAccountEmail` | Claude Status: Copy Signed-in Email | Copy the signed-in Claude account's email |
 
 ### Export Usage Data
 

@@ -28,13 +28,26 @@ export function getGlobalConfigPath(): string {
 // its mtime or size changed. Keeps refreshes during streaming cheap (#48).
 export const RECHECK_MS = 5 * 60 * 1000;
 
-let cached: { path: string; mtimeMs: number; size: number; checkedAt: number; info: OAuthAccountInfo | null } | undefined;
+/** Who is signed in — shown in the status bar / tooltip. Every field may be null. */
+export interface AccountProfile {
+  email: string | null
+  displayName: string | null
+  organizationName: string | null
+  organizationRole: string | null
+  /** e.g. "max", "pro", "team_standard" — Claude.ai seat tier when known */
+  seatTier: string | null
+  billingType: string | null
+}
 
-/** The signed-in account's billing info, or null when unknown (no file, not signed in). */
-export async function readOAuthAccountInfo(now: number = Date.now()): Promise<OAuthAccountInfo | null> {
+type RawAccount = Record<string, unknown>;
+
+let cached: { path: string; mtimeMs: number; size: number; checkedAt: number; account: RawAccount | null } | undefined;
+
+/** The raw `oauthAccount` object, read through the mtime/size cache above. */
+async function readRawAccount(now: number): Promise<RawAccount | null> {
   const configPath = getGlobalConfigPath();
   if (cached && cached.path === configPath && now - cached.checkedAt < RECHECK_MS) {
-    return cached.info;
+    return cached.account;
   }
   let stat;
   try {
@@ -45,21 +58,42 @@ export async function readOAuthAccountInfo(now: number = Date.now()): Promise<OA
   }
   if (cached && cached.path === configPath && cached.mtimeMs === stat.mtimeMs && cached.size === stat.size) {
     cached.checkedAt = now;
-    return cached.info;
+    return cached.account;
   }
 
-  let info: OAuthAccountInfo | null = null;
+  let account: RawAccount | null = null;
   try {
-    const parsed = JSON.parse(await fs.readFile(configPath, 'utf-8')) as { oauthAccount?: { billingType?: unknown } };
-    if (parsed.oauthAccount && typeof parsed.oauthAccount === 'object') {
-      const billingType = parsed.oauthAccount.billingType;
-      info = { billingType: typeof billingType === 'string' ? billingType : null };
+    const parsed = JSON.parse(await fs.readFile(configPath, 'utf-8')) as { oauthAccount?: unknown };
+    if (parsed.oauthAccount && typeof parsed.oauthAccount === 'object' && !Array.isArray(parsed.oauthAccount)) {
+      account = parsed.oauthAccount as RawAccount;
     }
   } catch {
     // unreadable or mid-write — treat as unknown, retry on the next change
   }
-  cached = { path: configPath, mtimeMs: stat.mtimeMs, size: stat.size, checkedAt: now, info };
-  return info;
+  cached = { path: configPath, mtimeMs: stat.mtimeMs, size: stat.size, checkedAt: now, account };
+  return account;
+}
+
+const str = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v : null);
+
+/** The signed-in account's billing info, or null when unknown (no file, not signed in). */
+export async function readOAuthAccountInfo(now: number = Date.now()): Promise<OAuthAccountInfo | null> {
+  const account = await readRawAccount(now);
+  return account ? { billingType: str(account.billingType) } : null;
+}
+
+/** The signed-in account's profile (email, name, org, tier), or null when not signed in. */
+export async function readAccountProfile(now: number = Date.now()): Promise<AccountProfile | null> {
+  const a = await readRawAccount(now);
+  if (!a) { return null; }
+  return {
+    email: str(a.emailAddress),
+    displayName: str(a.displayName) ?? str(a.fullName),
+    organizationName: str(a.organizationName),
+    organizationRole: str(a.organizationRole),
+    seatTier: str(a.seatTier),
+    billingType: str(a.billingType),
+  };
 }
 
 export function isUsageBased(info: OAuthAccountInfo | null): boolean {
