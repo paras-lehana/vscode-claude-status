@@ -1,10 +1,10 @@
 {
-  "name": "vscode-claude-status-plus",
+  "name": "ai-usage-status-bar",
   "displayName": "%ext.displayName%",
   "description": "%ext.description%",
   "l10n": "./l10n",
-  "version": "0.11.0",
-  "publisher": "paras-lehana",
+  "version": "0.12.0",
+  "publisher": "lehana",
   "engines": {
     "vscode": "^1.82.0"
   },
@@ -14,16 +14,16 @@
   "keywords": [
     "claude",
     "claude-code",
-    "real-time",
+    "codex",
+    "openai",
+    "ai usage",
+    "rate limit",
     "usage",
     "cost",
-    "customization",
-    "monitoring",
-    "visualization",
+    "status bar",
     "anthropic",
     "token",
-    "dashboard",
-    "status-bar"
+    "dashboard"
   ],
   "icon": "images/icon.png",
   "galleryBanner": {
@@ -335,17 +335,26 @@
               "costToday",
               "costMonth",
               "reset5h",
-              "lastUpdated"
+              "lastUpdated",
+              "codex.usage",
+              "codex.lastMinute",
+              "codex.email",
+              "codex.plan",
+              "codex.model",
+              "codex.costToday",
+              "codex.costMonth",
+              "codex.reset"
             ]
           },
           "uniqueItems": true,
           "default": [
             "usage",
             "lastMinute",
+            "name",
             "costToday",
             "costMonth",
             "reset5h",
-            "email"
+            "codex.usage"
           ],
           "markdownDescription": "%config.statusBar.items.desc%"
         },
@@ -370,6 +379,59 @@
           "minimum": 10,
           "maximum": 3600,
           "description": "%config.refreshIntervalSeconds.desc%"
+        },
+        "claudeStatus.statusBar.layout": {
+          "type": "string",
+          "enum": [
+            "single",
+            "segments"
+          ],
+          "default": "single",
+          "description": "%config.statusBar.layout.desc%"
+        },
+        "claudeStatus.statusBar.colorMode": {
+          "type": "string",
+          "enum": [
+            "worst",
+            "dots",
+            "none"
+          ],
+          "default": "worst",
+          "description": "%config.statusBar.colorMode.desc%"
+        },
+        "claudeStatus.statusBar.showProviderName": {
+          "type": "boolean",
+          "default": true,
+          "description": "%config.statusBar.showProviderName.desc%"
+        },
+        "claudeStatus.codex.home": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "description": "%config.codex.home.desc%"
+        },
+        "claudeStatus.codex.pricing": {
+          "type": "object",
+          "default": {
+            "inputPerMillion": 1.25,
+            "cachedInputPerMillion": 0.125,
+            "outputPerMillion": 10
+          },
+          "properties": {
+            "inputPerMillion": {
+              "type": "number",
+              "minimum": 0
+            },
+            "cachedInputPerMillion": {
+              "type": "number",
+              "minimum": 0
+            },
+            "outputPerMillion": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "description": "%config.codex.pricing.desc%"
         }
       }
     }

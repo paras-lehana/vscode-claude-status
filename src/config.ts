@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import type { ClaudeProvider } from './data/apiClient';
 import type { CostOptions, ModelPricingOverrides, TokenPricing } from './data/pricing';
+import { CodexRates, DEFAULT_CODEX_RATES } from './data/codex';
 
 export class ExtensionConfig {
   private get cfg() {
@@ -44,6 +45,38 @@ export class ExtensionConfig {
       }
     }
     return [...seen];
+  }
+
+  /** "single" = one status bar item (default); "segments" = one item per coloured piece. */
+  get statusBarLayout(): 'single' | 'segments' {
+    return this.cfg.get('statusBar.layout', 'single');
+  }
+
+  /** How usage levels are coloured: whole item by the worst level, coloured dots, or not at all. */
+  get statusBarColorMode(): 'worst' | 'dots' | 'none' {
+    return this.cfg.get('statusBar.colorMode', 'worst');
+  }
+
+  get showProviderName(): boolean {
+    return this.cfg.get('statusBar.showProviderName', true);
+  }
+
+  get codexHome(): string {
+    return this.cfg.get('codex.home', '');
+  }
+
+  get codexRates(): CodexRates {
+    const v = this.cfg.get<Partial<CodexRates>>('codex.pricing', {});
+    const n = (x: unknown, d: number) => (typeof x === 'number' && x >= 0 ? x : d);
+    return {
+      inputPerMillion: n(v?.inputPerMillion, DEFAULT_CODEX_RATES.inputPerMillion),
+      cachedInputPerMillion: n(v?.cachedInputPerMillion, DEFAULT_CODEX_RATES.cachedInputPerMillion),
+      outputPerMillion: n(v?.outputPerMillion, DEFAULT_CODEX_RATES.outputPerMillion),
+    };
+  }
+
+  async update(key: string, value: unknown): Promise<void> {
+    await this.cfg.update(key, value, vscode.ConfigurationTarget.Global);
   }
 
   get statusBarSeparator(): string {
@@ -170,10 +203,16 @@ export class ExtensionConfig {
 
 /** Segments the status bar can show, in the order the picker lists them. */
 export const STATUS_BAR_ITEM_IDS = [
+  // Claude Code
   'usage', 'lastMinute', 'email', 'name', 'organization', 'plan', 'model',
   'costToday', 'costMonth', 'reset5h', 'lastUpdated',
+  // OpenAI Codex CLI
+  'codex.usage', 'codex.lastMinute', 'codex.email', 'codex.plan', 'codex.model',
+  'codex.costToday', 'codex.costMonth', 'codex.reset',
 ] as const;
 export type StatusBarItemId = typeof STATUS_BAR_ITEM_IDS[number];
-export const DEFAULT_STATUS_BAR_ITEMS: StatusBarItemId[] = ['usage', 'lastMinute', 'costToday', 'costMonth', 'reset5h', 'email'];
+export const DEFAULT_STATUS_BAR_ITEMS: StatusBarItemId[] = [
+  'usage', 'lastMinute', 'name', 'costToday', 'costMonth', 'reset5h', 'codex.usage',
+];
 
 export const config = new ExtensionConfig();

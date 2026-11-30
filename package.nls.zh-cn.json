@@ -1,5 +1,5 @@
 {
-  "ext.displayName": "Claude Status Plus",
+  "ext.displayName": "AI Usage in Status Bar",
   "ext.description": "在 VSCode 状态栏中显示 Claude Code 的令牌用量与费用",
   "cmd.openDashboard": "Claude Status: 打开仪表板",
   "cmd.refresh": "Claude Status: 立即刷新",
@@ -40,11 +40,16 @@
   "config.payAsYouGo.showTimeWindows.desc": "在按量付费（按量付费的 Claude.ai 方案、API 密钥、AWS Bedrock）时显示 5 小时 / 7 天窗口的用量。这些窗口是 Claude.ai 订阅的速率限制概念；关闭后改为显示今日费用。对 Claude.ai Pro / Max / 按席位订阅无影响。",
   "config.claudeProvider.claudeAiUsage": "按量付费方案的 Claude.ai 登录（如按 API 费率计费的按量付费 Enterprise）— 无 5h / 7d 窗口，仅显示令牌费用，不调用速率限制 API。根据 Claude Code 的账户信息自动检测。",
   "config.budget.monthlyUsd.desc": "当前自然月的支出预算（USD，null = 禁用）——例如与按量付费 Enterprise 的支出限额保持一致。显示在仪表板、侧边栏和提示中；达到 budget.alertThresholdPercent 时每月提醒一次。",
-  "cmd.chooseStatusBarItems": "Claude Status: Choose Status Bar Items...",
+  "cmd.chooseStatusBarItems": "AI Usage: Configure Status Bar...",
   "cmd.setRefreshInterval": "Claude Status: Set Polling Interval...",
   "cmd.copyAccountEmail": "Claude Status: Copy Signed-in Email",
   "config.statusBar.items.desc": "What the status bar shows, in order. `usage` = colour-coded 5h | 7d meters (green < 50%, yellow < 75%, orange < 90%, red) each followed by a small projection of where the window ends at reset (→¹¹⁰﹪; red = will overshoot, orange = close, green = fine; 5h uses the pace of the last 15 min, 7d the last 6 h). Others: `lastMinute` (cost in the last minute), signed-in `email`, account `name`, `organization`, `plan`, default `model`, `costToday`, `costMonth` (whole dollars), `reset5h`, `lastUpdated`. Pick with **Claude Status: Choose Status Bar Items...**.",
   "config.statusBar.separator.desc": "Text placed between the status bar items chosen in statusBar.items.",
   "config.account.emailDisplay.desc": "How the signed-in email is shown in the status bar: full address, username only (before @), or masked (pa••@example.com). The tooltip always shows the full address.",
-  "config.refreshIntervalSeconds.desc": "How often (seconds, 10-3600) the status bar re-reads local usage and redraws (the last-minute cost and projections update at this pace). Does not add API calls: the 5h / 7d % is still fetched at most every cache.ttlSeconds."
+  "config.refreshIntervalSeconds.desc": "How often (seconds, 10-3600) the status bar re-reads local usage and redraws (the last-minute cost and projections update at this pace). Does not add API calls: the 5h / 7d % is still fetched at most every cache.ttlSeconds.",
+  "config.statusBar.layout.desc": "single = one status bar item with the whole line (recommended). segments = one item per coloured piece (5h, its projection, 7d, …); each then has its own colour and its own entry in the status bar menu.",
+  "config.statusBar.colorMode.desc": "worst = colour the line by the worst level (none below 50%, yellow, orange, red ≥ 90%); dots = a coloured dot (🟢🟡🟠🔴) before each percentage; none = no colours. In the segments layout every piece is coloured unless this is none.",
+  "config.statusBar.showProviderName.desc": "Prefix usage with the provider name — [Claude] / [Codex] — so several AI tools can be told apart.",
+  "config.codex.home.desc": "OpenAI Codex CLI data directory. Empty = $CODEX_HOME or ~/.codex. Codex usage (rate limits, tokens, model, plan, email) is read from its local session files; nothing is sent anywhere. (user settings only)",
+  "config.codex.pricing.desc": "USD per 1M tokens used to estimate Codex cost (inputPerMillion, cachedInputPerMillion, outputPerMillion). Defaults are GPT-5-class API list prices; ChatGPT-plan usage is not billed per token, so treat Codex cost as an estimate."
 }

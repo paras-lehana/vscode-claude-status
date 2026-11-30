@@ -10,6 +10,7 @@ import { getHeatmapData as computeHeatmapData, HeatmapData } from '../webview/he
 import { config } from '../config';
 import { readAccountProfile, AccountProfile } from './accountInfo';
 import { readConfiguredModel } from './claudeSettings';
+import { readCodexUsage, getCodexSessionsDir, CodexUsage } from './codex';
 
 export { PredictionData, HeatmapData };
 
@@ -43,6 +44,8 @@ export interface ClaudeUsageData {
   // Signed-in account (from ~/.claude.json) and default model (from settings.json)
   account?: AccountProfile | null
   model?: string | null
+  // OpenAI Codex CLI usage from ~/.codex (null when Codex is not used here)
+  codex?: CodexUsage | null
 
   // Metadata
   lastUpdated: Date
@@ -82,6 +85,7 @@ export class DataManager {
   readonly onDidUpdate: vscode.Event<ClaudeUsageData> = this._onDidUpdate.event;
 
   private watcher: vscode.FileSystemWatcher | undefined;
+  private codexWatcher: vscode.FileSystemWatcher | undefined;
   private lastData: ClaudeUsageData | undefined;
   private lastProjectCosts: ProjectCostData[] = [];
   private lastPrediction: PredictionData | null = null;
@@ -109,11 +113,12 @@ export class DataManager {
   }
 
   async getUsageData(forceRefresh = false): Promise<ClaudeUsageData> {
-    const [localUsage, cache, account, model] = await Promise.all([
+    const [localUsage, cache, account, model, codex] = await Promise.all([
       readAllUsage(config.costOptions),
       readCache(),
       readAccountProfile().catch(() => null),
       readConfiguredModel().catch(() => null),
+      readCodexUsage(config.codexRates).catch(() => null),
     ]);
 
     // Determine provider type (user config or auto-detection)
@@ -171,6 +176,7 @@ export class DataManager {
       ...localUsage,
       account,
       model,
+      codex,
       lastUpdated: new Date(),
       cacheAge,
       dataSource,
@@ -306,6 +312,12 @@ export class DataManager {
     this.watcher = vscode.workspace.createFileSystemWatcher(pattern);
     this.watcher.onDidChange(() => this.scheduleRefresh());
     this.watcher.onDidCreate(() => this.scheduleRefresh());
+    // Codex CLI transcripts: ~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl
+    this.codexWatcher = vscode.workspace.createFileSystemWatcher(
+      new vscode.RelativePattern(vscode.Uri.file(getCodexSessionsDir()), '**/*.jsonl'),
+    );
+    this.codexWatcher.onDidChange(() => this.scheduleRefresh());
+    this.codexWatcher.onDidCreate(() => this.scheduleRefresh());
   }
 
   // Not reset by later events, so a long streaming response still refreshes
@@ -324,6 +336,7 @@ export class DataManager {
     this.lastHeatmapData = null;
     this.heatmapComputedAt = 0;
     this.watcher?.dispose();
+    this.codexWatcher?.dispose();
     this.startWatching();
   }
 
@@ -378,6 +391,7 @@ export class DataManager {
   dispose(): void {
     if (this.watchTimer) { clearTimeout(this.watchTimer); }
     this.watcher?.dispose();
+    this.codexWatcher?.dispose();
     this._onDidUpdate.dispose();
   }
 }

@@ -3,26 +3,12 @@ import * as os from 'os';
 import * as path from 'path';
 import { DataManager, ClaudeUsageData, PredictionData } from './data/dataManager';
 import { dailyUsageToCsv, dailyUsageToJson, exportFileName } from './data/exportUsage';
-import { StatusBarManager, buildItemText } from './statusBar';
+import { StatusBarManager } from './statusBar';
+import { StatusBarConfigurator } from './configurator';
+import { setCodexHome, clearCodexCache } from './data/codex';
 import { ClaudeStatusTreeProvider } from './treeView';
-import { config, STATUS_BAR_ITEM_IDS, StatusBarItemId } from './config';
+import { config } from './config';
 
-function itemTitle(id: StatusBarItemId): string {
-  const t = vscode.l10n.t;
-  switch (id) {
-    case 'usage': return t('Usage: colour-coded 5h | 7d meters with projections');
-    case 'lastMinute': return t('Cost in the last minute');
-    case 'email': return t('Signed-in email');
-    case 'name': return t('Account name');
-    case 'organization': return t('Organization');
-    case 'plan': return t('Plan / seat tier');
-    case 'model': return t('Default model');
-    case 'costToday': return t('Cost today');
-    case 'costMonth': return t('Cost this month');
-    case 'reset5h': return t('Time until 5h reset');
-    case 'lastUpdated': return t('Rate-limit data age');
-  }
-}
 import { setClaudeHome } from './data/claudeHome';
 import { BudgetAlertTracker, budgetThresholdReached } from './data/budget';
 
@@ -100,6 +86,7 @@ async function checkAndNotify(data: ClaudeUsageData, prediction: PredictionData 
 
 export function activate(context: vscode.ExtensionContext) {
   setClaudeHome(config.claudeHome);
+  setCodexHome(config.codexHome);
   const dataManager = DataManager.getInstance();
   const statusBar = new StatusBarManager();
 
@@ -202,29 +189,8 @@ export function activate(context: vscode.ExtensionContext) {
   );
 
   context.subscriptions.push(
-    vscode.commands.registerCommand('vscode-claude-status.chooseStatusBarItems', async () => {
-      type ItemPick = vscode.QuickPickItem & { id: StatusBarItemId };
-      const current = config.statusBarItems;
-      const data = dataManager.getLastData();
-      const picks: ItemPick[] = STATUS_BAR_ITEM_IDS.map(id => ({
-        id,
-        label: itemTitle(id),
-        description: data ? (buildItemText(id, data, dataManager.getLastProjectCosts()) ?? vscode.l10n.t('(nothing to show yet)')) : undefined,
-        picked: current.includes(id),
-      }));
-      // Keep the chosen items' existing order first, then any newly ticked ones in list order
-      picks.sort((x, y) => {
-        const ix = current.indexOf(x.id), iy = current.indexOf(y.id);
-        return (ix < 0 ? 99 + STATUS_BAR_ITEM_IDS.indexOf(x.id) : ix) - (iy < 0 ? 99 + STATUS_BAR_ITEM_IDS.indexOf(y.id) : iy);
-      });
-      const chosen = await vscode.window.showQuickPick(picks, {
-        canPickMany: true,
-        placeHolder: vscode.l10n.t('Tick what to show in the status bar (order: Settings → claudeStatus.statusBar.items)'),
-      });
-      if (!chosen) { return; }
-      const ordered = picks.filter(p => chosen.includes(p)).map(p => p.id);
-      await config.setStatusBarItems(ordered);
-      updateStatusBar();
+    vscode.commands.registerCommand('vscode-claude-status.chooseStatusBarItems', () => {
+      StatusBarConfigurator.show(dataManager);
     }),
     vscode.commands.registerCommand('vscode-claude-status.setRefreshInterval', async () => {
       type Target = vscode.QuickPickItem & { key: 'refresh' | 'ttl' };
@@ -285,6 +251,12 @@ export function activate(context: vscode.ExtensionContext) {
     vscode.workspace.onDidChangeConfiguration(e => {
       if (e.affectsConfiguration('claudeStatus.claudeHome')) {
         setClaudeHome(config.claudeHome);
+        dataManager.restartWatching();
+        dataManager.refresh().catch(() => {});
+      }
+      if (e.affectsConfiguration('claudeStatus.codex')) {
+        setCodexHome(config.codexHome);
+        clearCodexCache();
         dataManager.restartWatching();
         dataManager.refresh().catch(() => {});
       }

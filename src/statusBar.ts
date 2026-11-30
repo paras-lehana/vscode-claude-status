@@ -3,6 +3,7 @@ import { ClaudeUsageData, ProjectCostData } from './data/dataManager';
 import type { ClaudeProvider } from './data/apiClient';
 import { config, StatusBarItemId } from './config';
 import { shortModelName } from './data/claudeSettings';
+import type { CodexUsage } from './data/codex';
 import {
   projectUtilization, RECENT_5H_SEC, RECENT_7D_SEC, utilizationLevel, projectionLevel, formatProjection,
   Level, ProjectionLevel,
@@ -111,21 +112,26 @@ export function projections(data: ClaudeUsageData): { p5h: number | null; p7d: n
   };
 }
 
-/** One piece of the status bar. Each becomes its own status bar item so it can have its own colour. */
+/** One piece of the status bar text. Severity drives colours; name labels it in "segments" layout. */
 export interface Segment {
   text: string
-  /** ThemeColor id, e.g. "charts.red" */
+  /** 0 ok · 1 elevated · 2 high · 3 critical — only for usage meters / projections */
+  severity?: number
+  /** ThemeColor id used in the "segments" layout */
   color?: string
-  /** ThemeColor id for the background (only error / warning backgrounds are allowed by VS Code) */
+  /** ThemeColor id for the background (error / warning only) */
   background?: string
+  /** Shown in VS Code's status bar menu (segments layout) */
+  name?: string
+  /** A separator between items / windows */
+  separator?: boolean
+  command?: string
 }
 
-const LEVEL_COLOR: Record<Level, string> = {
-  ok: 'charts.green', elevated: 'charts.yellow', high: 'charts.orange', critical: 'charts.red',
-};
-const PROJECTION_COLOR: Record<ProjectionLevel, string> = {
-  overshoot: 'charts.red', close: 'charts.orange', fine: 'charts.green',
-};
+const LEVEL_SEVERITY: Record<Level, number> = { ok: 0, elevated: 1, high: 2, critical: 3 };
+const SEVERITY_COLOR = ['charts.green', 'charts.yellow', 'charts.orange', 'charts.red'];
+const SEVERITY_DOT = ['🟢', '🟡', '🟠', '🔴'];
+const PROJECTION_SEVERITY: Record<ProjectionLevel, number> = { fine: 0, close: 2, overshoot: 3 };
 const DIM = 'descriptionForeground';
 
 /** Project-cost suffix, omitted when it only repeats today's total. */
@@ -134,39 +140,76 @@ function projectSuffix(data: ClaudeUsageData, projectCosts: ProjectCostData[]): 
   const total = projectCosts.reduce((s, p) => s + p.costToday, 0);
   if (Math.abs(total - data.costDay) < 0.005) { return null; }   // same as "today" — no new information
   const name = projectCosts.length === 1 ? truncateName(projectCosts[0].projectName) : 'PJ';
-  return { text: `${name} ${formatWholeUsd(total)}` };
+  return { text: `${name} ${formatWholeUsd(total)}`, name: vscode.l10n.t('Project cost') };
+}
+
+function sep(separator: string): Segment {
+  return { text: separator.trim(), separator: true, color: DIM };
+}
+
+/** "5h ▰▰▱▱▱ 37%" (+ a coloured dot in dots mode) and the projection after it. */
+function meterSegments(provider: string, label: string, used: number, projected: number | null): Segment[] {
+  const sev = LEVEL_SEVERITY[utilizationLevel(used)];
+  const dot = config.statusBarColorMode === 'dots' ? SEVERITY_DOT[sev] : '';
+  const out: Segment[] = [{
+    text: `${label} ${buildUtilizationBar(used)} ${dot}${formatPercent(used)}`,
+    severity: sev, color: SEVERITY_COLOR[sev], name: `${provider} ${label}`,
+  }];
+  if (projected !== null) {
+    const psev = PROJECTION_SEVERITY[projectionLevel(projected)];
+    out.push({
+      text: formatProjection(projected), severity: psev === 3 ? 2 : psev, color: SEVERITY_COLOR[psev],
+      name: vscode.l10n.t('{0} {1} projection', provider, label),
+    });
+  }
+  return out;
+}
+
+function providerTag(name: string): string {
+  return config.showProviderName ? `[${name}] ` : '';
 }
 
 /**
- * The usage group: colour-coded 5h and 7d meters with their projections, e.g.
- *   🤖 5h ▰▰▱▱▱ 37% →¹¹⁰﹪ | 7d ▰▰▰▱▱ 50% →⁸²﹪
+ * Claude usage group: "[Claude] 5h ▰▰▱▱▱ 37% →¹¹⁰﹪ | 7d ▰▰▰▱▱ 50% →⁸²﹪".
  * Cost mode, other providers, a custom format and the stale / denied states keep
- * the classic single label.
+ * the classic label (without its 🤖, which leads the whole bar).
  */
 export function usageSegments(data: ClaudeUsageData, projectCosts: ProjectCostData[] = [], separator = config.statusBarSeparator): Segment[] {
   const percentMode = data.providerType === 'claude-ai' && data.dataSource !== 'local-only' && config.displayMode === 'percent';
   if (!percentMode || config.statusBarFormat || data.limitStatus === 'denied' || data.dataSource === 'stale') {
-    const seg: Segment = { text: buildLabel(data, []) };
+    const classic = buildLabel(data, []).replace(/^🤖\s*/, '');
+    const seg: Segment = { text: `${providerTag('Claude')}${classic}`, name: 'Claude' };
     if (data.dataSource === 'stale') { seg.color = DIM; }
-    if (data.limitStatus === 'denied') { seg.background = 'statusBarItem.errorBackground'; seg.color = 'statusBarItem.errorForeground'; }
+    if (data.limitStatus === 'denied') {
+      seg.severity = 3;
+      seg.background = 'statusBarItem.errorBackground';
+      seg.color = 'statusBarItem.errorForeground';
+    }
     const pj = projectSuffix(data, projectCosts);
-    return pj ? [seg, { text: separator.trim(), color: DIM }, pj] : [seg];
+    return pj ? [seg, sep(separator), pj] : [seg];
   }
   const { p5h, p7d } = projections(data);
-  const out: Segment[] = [];
-  const meter = (label: string, u: number) => ({
-    text: `${label} ${buildUtilizationBar(u)} ${formatPercent(u)}`,
-    color: LEVEL_COLOR[utilizationLevel(u)],
-  });
-  out.push({ ...meter('🤖 5h', data.utilization5h) });
-  if (p5h !== null) { out.push({ text: formatProjection(p5h), color: PROJECTION_COLOR[projectionLevel(p5h)] }); }
+  const out = meterSegments('Claude', '5h', data.utilization5h, p5h);
+  out[0].text = `${providerTag('Claude')}${out[0].text}`;
   if (data.has7dLimit) {
-    out.push({ text: separator.trim(), color: DIM });
-    out.push(meter('7d', data.utilization7d));
-    if (p7d !== null) { out.push({ text: formatProjection(p7d), color: PROJECTION_COLOR[projectionLevel(p7d)] }); }
+    out.push(sep(separator), ...meterSegments('Claude', '7d', data.utilization7d, p7d));
   }
   const pj = projectSuffix(data, projectCosts);
-  if (pj) { out.push({ text: separator.trim(), color: DIM }, pj); }
+  if (pj) { out.push(sep(separator), pj); }
+  return out;
+}
+
+/** Codex usage group: "[Codex] 5h ▰▱▱▱▱ 12% →²⁰﹪ | 7d ▱▱▱▱▱ 3%" — [] when Codex is not used here. */
+export function codexUsageSegments(codex: CodexUsage | null | undefined, separator = config.statusBarSeparator): Segment[] {
+  if (!codex) { return []; }
+  const out: Segment[] = [];
+  if (codex.window5h) { out.push(...meterSegments('Codex', '5h', codex.window5h.usedPercent, codex.window5h.projected)); }
+  if (codex.window7d) {
+    if (out.length) { out.push(sep(separator)); }
+    out.push(...meterSegments('Codex', '7d', codex.window7d.usedPercent, codex.window7d.projected));
+  }
+  if (!out.length) { out.push({ text: `${vscode.l10n.t('Today')} ${formatWholeUsd(codex.costDay)}`, name: 'Codex' }); }
+  out[0].text = `${providerTag('Codex')}${out[0].text}`;
   return out;
 }
 
@@ -175,60 +218,80 @@ export function itemSegments(
   id: StatusBarItemId, data: ClaudeUsageData, projectCosts: ProjectCostData[] = [], separator = config.statusBarSeparator,
 ): Segment[] {
   const a = data.account;
-  const one = (text: string | null): Segment[] => (text ? [{ text }] : []);
+  const cx = data.codex;
+  const tag = (s: string) => (config.showProviderName ? `Codex ${s}` : s);
+  const one = (text: string | null, name: string, command?: string): Segment[] => (text ? [{ text, name, command }] : []);
   switch (id) {
     case 'usage': return usageSegments(data, projectCosts, separator);
-    case 'email': return one(a?.email ? `$(account) ${formatEmail(a.email)}` : null);
-    case 'name': return one(a?.displayName ? `$(person) ${a.displayName}` : null);
-    case 'organization': return one(a?.organizationName ? `$(organization) ${a.organizationName}` : null);
-    case 'plan': return one(`$(star-empty) ${planLabel(data)}`);
-    case 'model': return one(data.model ? `$(sparkle) ${shortModelName(data.model)}` : null);
-    case 'lastMinute': return one(`$(pulse) ${formatMinuteUsd(data.cost1m ?? 0)}/${vscode.l10n.t('min')}`);
-    case 'costToday': return one(`${vscode.l10n.t('Today')} ${formatWholeUsd(data.costDay)}`);
-    case 'costMonth': return one(`${vscode.l10n.t('Month')} ${formatWholeUsd(data.costMonth)}`);
+    case 'email': return one(a?.email ? `$(account) ${formatEmail(a.email)}` : null, vscode.l10n.t('Claude email'), 'vscode-claude-status.copyAccountEmail');
+    case 'name': return one(a?.displayName ? `$(person) ${a.displayName}` : null, vscode.l10n.t('Claude account name'));
+    case 'organization': return one(a?.organizationName ? `$(organization) ${a.organizationName}` : null, vscode.l10n.t('Claude organization'));
+    case 'plan': return one(`$(star-empty) ${planLabel(data)}`, vscode.l10n.t('Claude plan'));
+    case 'model': return one(data.model ? `$(sparkle) ${shortModelName(data.model)}` : null, vscode.l10n.t('Claude model'));
+    case 'lastMinute': return one(`$(pulse) ${formatMinuteUsd(data.cost1m ?? 0)}/${vscode.l10n.t('min')}`, vscode.l10n.t('Claude last minute'));
+    case 'costToday': return one(`${vscode.l10n.t('Today')} ${formatWholeUsd(data.costDay)}`, vscode.l10n.t('Claude cost today'));
+    case 'costMonth': return one(`${vscode.l10n.t('Month')} ${formatWholeUsd(data.costMonth)}`, vscode.l10n.t('Claude cost this month'));
     case 'reset5h':
-      return one(data.providerType === 'claude-ai' && data.resetIn5h > 0 ? `$(history) ${formatDuration(data.resetIn5h)}` : null);
+      return one(data.providerType === 'claude-ai' && data.resetIn5h > 0 ? `$(history) ${formatDuration(data.resetIn5h)}` : null, vscode.l10n.t('Claude 5h reset'));
     case 'lastUpdated':
-      return one(`$(sync) ${data.cacheAge < 60 ? vscode.l10n.t('just now') : formatDuration(data.cacheAge)}`);
+      return one(`$(sync) ${data.cacheAge < 60 ? vscode.l10n.t('just now') : formatDuration(data.cacheAge)}`, vscode.l10n.t('Claude data age'));
+    case 'codex.usage': return codexUsageSegments(cx, separator);
+    case 'codex.lastMinute': return one(cx ? `$(pulse) ${tag(formatMinuteUsd(cx.cost1m))}/${vscode.l10n.t('min')}` : null, vscode.l10n.t('Codex last minute'));
+    case 'codex.email': return one(cx?.email ? `$(account) ${tag(formatEmail(cx.email))}` : null, vscode.l10n.t('Codex email'));
+    case 'codex.plan': return one(cx?.planType ? `$(star-empty) ${tag(titleCase(cx.planType))}` : null, vscode.l10n.t('Codex plan'));
+    case 'codex.model': return one(cx?.model ? `$(sparkle) ${cx.model}` : null, vscode.l10n.t('Codex model'));
+    case 'codex.costToday': return one(cx ? tag(`${vscode.l10n.t('Today')} ${formatWholeUsd(cx.costDay)}`) : null, vscode.l10n.t('Codex cost today'));
+    case 'codex.costMonth': return one(cx ? tag(`${vscode.l10n.t('Month')} ${formatWholeUsd(cx.costMonth)}`) : null, vscode.l10n.t('Codex cost this month'));
+    case 'codex.reset': {
+      const w = cx?.window5h ?? cx?.window7d;
+      return one(w && w.resetInSec > 0 ? `$(history) ${tag(formatDuration(w.resetInSec))}` : null, vscode.l10n.t('Codex reset'));
+    }
   }
 }
 
-/** Plain text of one item (for the picker preview). */
+/** Plain text of one item (for previews). */
 export function buildItemText(id: StatusBarItemId, data: ClaudeUsageData, projectCosts: ProjectCostData[] = []): string | null {
   const segs = itemSegments(id, data, projectCosts);
   return segs.length ? segs.map(s => s.text).join(' ') : null;
 }
 
 /**
- * Every segment of the status bar: the items chosen in claudeStatus.statusBar.items,
- * in order, with a dim separator between items. Not-logged-in / no-data states and
- * an empty selection fall back to the standard usage label.
+ * Every segment of the status bar: "🤖" then the items chosen in
+ * claudeStatus.statusBar.items, in order, with a separator between items.
+ * Not-logged-in / no-data states fall back to the standard label.
  */
 export function buildSegments(
   data: ClaudeUsageData, projectCosts: ProjectCostData[] = [],
   items: StatusBarItemId[] = config.statusBarItems, separator: string = config.statusBarSeparator,
 ): Segment[] {
   if (data.dataSource === 'no-credentials' || data.dataSource === 'no-data') {
-    return [{ text: buildLabel(data, projectCosts) }];
+    const codex = items.some(i => i.startsWith('codex.')) ? codexUsageSegments(data.codex, separator) : [];
+    return [{ text: buildLabel(data, projectCosts), name: 'Claude' }, ...(codex.length ? [sep(separator), ...codex] : [])];
   }
   const groups = (items.length ? items : ['usage' as const])
     .map(id => itemSegments(id, data, projectCosts, separator))
     .filter(g => g.length);
-  if (!groups.length) { return usageSegments(data, projectCosts, separator); }
+  if (!groups.length) { groups.push(usageSegments(data, projectCosts, separator)); }
   const out: Segment[] = [];
   groups.forEach((g, i) => {
-    if (i > 0 && separator.trim()) { out.push({ text: separator.trim(), color: DIM }); }
+    if (i > 0 && separator.trim()) { out.push(sep(separator)); }
     out.push(...g);
   });
+  out[0] = { ...out[0], text: `🤖 ${out[0].text}` };
   return out;
 }
 
-/** The whole status bar as one string (segments joined by spaces) — used by tests and logs. */
+/** The whole status bar as one string — what the default single-item layout shows. */
 export function buildStatusText(
   data: ClaudeUsageData, projectCosts: ProjectCostData[] = [],
   items: StatusBarItemId[] = config.statusBarItems, separator: string = config.statusBarSeparator,
 ): string {
   return buildSegments(data, projectCosts, items, separator).map(s => s.text).join(' ');
+}
+
+/** Highest severity among the segments (−1 when none carry one). */
+export function worstSeverity(segments: Segment[]): number {
+  return segments.reduce((m, s) => (s.severity !== undefined && s.severity > m ? s.severity : m), -1);
 }
 
 function applyFormat(format: string, data: ClaudeUsageData): string {
@@ -408,6 +471,22 @@ export function buildTooltip(data: ClaudeUsageData, projectCosts: ProjectCostDat
     if (data.model) { lines.push(`${vscode.l10n.t('Model')}: ${shortModelName(data.model)} (${data.model})`); }
   }
 
+  const cx = data.codex;
+  if (cx) {
+    lines.push('', vscode.l10n.t('Codex'), '─────────────────────────────');
+    const win = (label: string, w: NonNullable<typeof cx.window5h>) => {
+      const proj = w.projected !== null ? `  →  ~${formatPercent(w.projected)} at reset${w.projected >= 1 ? ' ⚠' : ''}` : '';
+      lines.push(`${label}:   ${formatPercent(w.usedPercent)} [${buildBar(w.usedPercent, 8)}] resets in ${formatDuration(w.resetInSec)}${proj}`);
+    };
+    if (cx.window5h) { win('5h window', cx.window5h); }
+    if (cx.window7d) { win('7d window', cx.window7d); }
+    if (!cx.window5h && !cx.window7d) { lines.push(vscode.l10n.t('No rate-limit snapshot yet')); }
+    lines.push(`${vscode.l10n.t('Today')}: ${formatWholeUsd(cx.costDay)}  ·  ${vscode.l10n.t('This month')}: ${formatWholeUsd(cx.costMonth)}  ·  ${vscode.l10n.t('Last minute')}: ${formatMinuteUsd(cx.cost1m)}  (${vscode.l10n.t('estimate')})`);
+    if (cx.email) { lines.push(`${vscode.l10n.t('Email')}: ${cx.email}`); }
+    if (cx.planType) { lines.push(`${vscode.l10n.t('Plan')}: ${titleCase(cx.planType)}`); }
+    if (cx.model) { lines.push(`${vscode.l10n.t('Model')}: ${cx.model}`); }
+  }
+
   lines.push('', vscode.l10n.t('Last updated: {0}', lastUpdated), vscode.l10n.t('Click to open dashboard →'));
   return lines.join('\n');
 }
@@ -455,46 +534,81 @@ function applyColor(item: vscode.StatusBarItem, data: ClaudeUsageData): void {
  * …) gets its own. Items are kept in a pool and only recreated when the number
  * of segments or the alignment changes, so the bar does not flicker.
  */
+/**
+ * Renders the status bar.
+ * - "single" layout (default): ONE status bar item with the whole line. In
+ *   colorMode "worst" the item takes the colour of the worst level (no colour
+ *   while everything is below 50%); "dots" puts 🟢🟡🟠🔴 before each percentage.
+ * - "segments" layout: one item per coloured piece (separators are folded into
+ *   the piece before them, so they are never separately clickable).
+ */
 export class StatusBarManager {
   private items: vscode.StatusBarItem[] = [];
-  private alignment: 'left' | 'right' | undefined;
+  private key = '';
   private static readonly BASE_PRIORITY = 100;
 
   constructor() {
-    this.render([{ text: vscode.l10n.t('🤖 Claude: loading...') }], undefined);
+    this.renderItems([{ text: vscode.l10n.t('🤖 AI usage: loading...') }], undefined, 'single');
   }
 
-  private ensureItems(count: number): void {
+  private ensureItems(names: string[]): void {
     const alignment = config.statusBarAlignment;
-    if (this.items.length === count && this.alignment === alignment) { return; }
+    const key = `${alignment}|${names.join('\u0001')}`;
+    if (key === this.key) { return; }
     this.items.forEach(i => i.dispose());
-    this.alignment = alignment;
+    this.key = key;
     const align = alignment === 'right' ? vscode.StatusBarAlignment.Right : vscode.StatusBarAlignment.Left;
-    this.items = Array.from({ length: count }, (_, i) => {
-      // Higher priority sits further left; tiny steps keep the group together
-      const item = vscode.window.createStatusBarItem(`claudeStatus.segment.${i}`, align, StatusBarManager.BASE_PRIORITY - i / 1000);
-      item.name = vscode.l10n.t('Claude Code Usage');
-      item.command = 'vscode-claude-status.openDashboard';
+    this.items = names.map((name, i) => {
+      const id = names.length === 1 ? 'claudeStatus.main' : `claudeStatus.segment.${i}`;
+      const item = vscode.window.createStatusBarItem(id, align, StatusBarManager.BASE_PRIORITY - i / 1000);
+      item.name = name;
       return item;
     });
   }
 
-  private render(segments: Segment[], tooltip: string | undefined): void {
-    this.ensureItems(segments.length);
-    segments.forEach((seg, i) => {
+  private renderItems(segments: Segment[], tooltip: string | undefined, layout: 'single' | 'segments'): void {
+    if (layout === 'single') {
+      this.ensureItems([vscode.l10n.t('AI Usage')]);
+      const item = this.items[0];
+      item.text = segments.map(s => s.text).join(' ');
+      item.tooltip = tooltip;
+      const sev = worstSeverity(segments);
+      const special = segments.find(s => s.background);
+      if (special) {
+        item.backgroundColor = new vscode.ThemeColor(special.background as string);
+        item.color = special.color ? new vscode.ThemeColor(special.color) : undefined;
+      } else {
+        item.backgroundColor = undefined;
+        item.color = config.statusBarColorMode === 'worst' && sev >= 1 ? new vscode.ThemeColor(SEVERITY_COLOR[sev]) : undefined;
+      }
+      item.command = 'vscode-claude-status.openDashboard';
+      item.show();
+      return;
+    }
+    // segments: fold each separator into the piece before it
+    const folded: Segment[] = [];
+    for (const s of segments) {
+      if (s.separator && folded.length) {
+        folded[folded.length - 1] = { ...folded[folded.length - 1], text: `${folded[folded.length - 1].text} ${s.text}` };
+      } else {
+        folded.push({ ...s });
+      }
+    }
+    this.ensureItems(folded.map(s => (s.name ? `AI Usage: ${s.name}` : vscode.l10n.t('AI Usage'))));
+    folded.forEach((seg, i) => {
       const item = this.items[i];
       item.text = seg.text;
       item.tooltip = tooltip;
-      item.color = seg.color ? new vscode.ThemeColor(seg.color) : undefined;
+      const color = config.statusBarColorMode === 'none' ? undefined : seg.color;
+      item.color = color ? new vscode.ThemeColor(color) : undefined;
       item.backgroundColor = seg.background ? new vscode.ThemeColor(seg.background) : undefined;
-      item.command = seg.text.startsWith('$(account)') ? 'vscode-claude-status.copyAccountEmail' : 'vscode-claude-status.openDashboard';
+      item.command = seg.command ?? 'vscode-claude-status.openDashboard';
       item.show();
     });
   }
 
   update(data: ClaudeUsageData, projectCosts: ProjectCostData[] = []): void {
-    const segments = buildSegments(data, projectCosts);
-    this.render(segments, buildTooltip(data, projectCosts));
+    this.renderItems(buildSegments(data, projectCosts), buildTooltip(data, projectCosts), config.statusBarLayout);
     if (data.dataSource === 'no-credentials' || data.dataSource === 'no-data') {
       applyColor(this.items[0], data);
     }
@@ -503,5 +617,6 @@ export class StatusBarManager {
   dispose(): void {
     this.items.forEach(i => i.dispose());
     this.items = [];
+    this.key = '';
   }
 }

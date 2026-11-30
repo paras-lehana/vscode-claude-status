@@ -234,9 +234,14 @@ npx @vscode/vsce package   # → vscode-claude-status-<version>.vsix
 | `claudeStatus.rateLimitApi.enabled` | `true` | レート制限 % を取得（サブスク）。オフ: API を呼ばず、最後にキャッシュした % を `[Xm ago]` 付きで表示 |
 | `claudeStatus.cache.ttlSeconds` | `300` | レート制限キャッシュの TTL（60–3600 秒） |
 | `claudeStatus.refreshIntervalSeconds` | `30` | Status bar refresh / polling interval (10–3600 s); no extra API calls |
-| `claudeStatus.statusBar.items` | `["usage","lastMinute","costToday","costMonth","reset5h","email"]` | What the status bar shows, in order: usage, lastMinute, email, name, organization, plan, model, costToday, costMonth, reset5h, lastUpdated |
+| `claudeStatus.statusBar.items` | `["usage","lastMinute","name","costToday","costMonth","reset5h","codex.usage"]` | What the status bar shows, in order: usage, lastMinute, email, name, organization, plan, model, costToday, costMonth, reset5h, lastUpdated, and codex.usage, codex.lastMinute, codex.email, codex.plan, codex.model, codex.costToday, codex.costMonth, codex.reset |
 | `claudeStatus.statusBar.separator` | `" | "` | Text between status bar items |
 | `claudeStatus.account.emailDisplay` | `"full"` | Email in the status bar: full, username, masked |
+| `claudeStatus.statusBar.layout` | `"single"` | `"single"` = one status bar item with the whole line; `"segments"` = one item per coloured piece |
+| `claudeStatus.statusBar.colorMode` | `"worst"` | `"worst"` (line coloured by the worst level), `"dots"` (🟢🟡🟠🔴 before each %), `"none"` |
+| `claudeStatus.statusBar.showProviderName` | `true` | `[Claude]` / `[Codex]` labels |
+| `claudeStatus.codex.home` | `""` | Codex CLI data directory (empty = `$CODEX_HOME` or `~/.codex`). User settings only |
+| `claudeStatus.codex.pricing` | GPT-5-class list prices | USD / 1M tokens for the Codex cost estimate |
 | `claudeStatus.realtime.enabled` | `false` | Claude Code がアイドルの間もレート制限 % を更新（最短5分間隔、アイドル1時間あたり約12回の小さな API 呼び出し） |
 
 ### 予算・通知
